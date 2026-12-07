@@ -2,9 +2,17 @@
 // This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License
-// as published by the Free Software Foundation, either version 3 of the License,
-// or (at your option) any later version.
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Return students with actual Moodle standard-log activity in a date interval.
@@ -20,27 +28,49 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_active_students_in_period.
+ */
 class get_active_students_in_period extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_active_students_in_period.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'date_from' => new \external_value(PARAM_INT, 'Inclusive Unix timestamp lower bound', VALUE_REQUIRED),
             'date_to' => new \external_value(PARAM_INT, 'Exclusive Unix timestamp upper bound', VALUE_REQUIRED),
             'cohort_id' => new \external_value(PARAM_INT, 'Optional current cohort filter; 0 = all cohorts', VALUE_DEFAULT, 0),
-            'trainer_userid' => new \external_value(PARAM_INT, 'Optional trainer profile filter; 0 = all trainers', VALUE_DEFAULT, 0),
+            'trainer_userid' => new \external_value(
+                PARAM_INT,
+                'Optional trainer profile filter; 0 = all trainers',
+                VALUE_DEFAULT,
+                0,
+            ),
         ]);
     }
 
-    public static function execute(int $date_from, int $date_to, int $cohort_id = 0, int $trainer_userid = 0): array {
+    /**
+     * Runs local_lmshomepage_get_active_students_in_period.
+     *
+     * @param int $datefrom Inclusive Unix timestamp lower bound.
+     * @param int $dateto Exclusive Unix timestamp upper bound.
+     * @param int $cohortid Optional current cohort filter; 0 = all cohorts.
+     * @param int $traineruserid Optional trainer profile filter; 0 = all trainers.
+     * @return array
+     */
+    public static function execute(int $datefrom, int $dateto, int $cohortid = 0, int $traineruserid = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'date_from' => $date_from,
-            'date_to' => $date_to,
-            'cohort_id' => $cohort_id,
-            'trainer_userid' => $trainer_userid,
+            'date_from' => $datefrom,
+            'date_to' => $dateto,
+            'cohort_id' => $cohortid,
+            'trainer_userid' => $traineruserid,
         ]);
-        if ($date_from <= 0 || $date_to <= $date_from) {
+        if ($datefrom <= 0 || $dateto <= $datefrom) {
             throw new \invalid_parameter_exception('date_to must be after date_from.');
         }
         if (!$DB->get_manager()->table_exists('logstore_standard_log')) {
@@ -48,34 +78,34 @@ class get_active_students_in_period extends \external_api {
         }
 
         $params = [
-            'date_from' => $date_from,
-            'date_to' => $date_to,
+            'date_from' => $datefrom,
+            'date_to' => $dateto,
         ];
-        $trainerFieldId = (int)$DB->get_field('user_info_field', 'id', ['shortname' => 'trainername']);
-        $params['tf_id'] = $trainerFieldId > 0 ? $trainerFieldId : -1;
-        $sqlFullname = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
-        $sqlTrainerFullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
+        $trainerfieldid = (int)$DB->get_field('user_info_field', 'id', ['shortname' => 'trainername']);
+        $params['tf_id'] = $trainerfieldid > 0 ? $trainerfieldid : -1;
+        $sqlfullname = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        $sqltrainerfullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
 
         $filters = '';
-        if ($cohort_id > 0) {
-            $params['cohort_id'] = $cohort_id;
+        if ($cohortid > 0) {
+            $params['cohort_id'] = $cohortid;
             $filters .= ' AND EXISTS (SELECT 1 FROM {cohort_members} cmf WHERE cmf.userid = u.id AND cmf.cohortid = :cohort_id)';
         }
-        if ($trainer_userid > 0) {
-            $params['trainer_userid'] = $trainer_userid;
+        if ($traineruserid > 0) {
+            $params['trainer_userid'] = $traineruserid;
             $filters .= ' AND trainer.id = :trainer_userid';
         }
 
         $sql = "
             SELECT
                 u.id AS userid,
-                {$sqlFullname} AS fullname,
+                {$sqlfullname} AS fullname,
                 u.email,
                 COALESCE(coh_sub.cohort_name, '') AS cohort_name,
                 COALESCE(grp_sub.group_name, '') AS group_name,
                 latest.last_access AS last_access,
                 COALESCE(trainer.id, 0) AS trainer_id,
-                COALESCE({$sqlTrainerFullname}, NULLIF(TRIM(uid_tr.data), ''), '') AS trainer_name
+                COALESCE({$sqltrainerfullname}, NULLIF(TRIM(uid_tr.data), ''), '') AS trainer_name
             FROM (
                 SELECT latest_time.userid, latest_time.last_access,
                        (
@@ -126,7 +156,7 @@ class get_active_students_in_period extends \external_api {
             LEFT JOIN {user_info_data} uid_tr ON uid_tr.userid = u.id AND uid_tr.fieldid = :tf_id
             LEFT JOIN {user} trainer
               ON trainer.deleted = 0 AND trainer.suspended = 0
-             AND LOWER(TRIM({$sqlTrainerFullname})) = LOWER(TRIM(uid_tr.data))
+             AND LOWER(TRIM({$sqltrainerfullname})) = LOWER(TRIM(uid_tr.data))
             WHERE 1 = 1 $filters
             ORDER BY latest.last_access DESC, u.id
         ";
@@ -147,6 +177,11 @@ class get_active_students_in_period extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_active_students_in_period.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(new \external_single_structure([
             'userid' => new \external_value(PARAM_INT, 'Student user ID'),

@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.11.74] - 2026-12-07
+
+Moodle plugin version: `2026120700`.
+
+### Changed
+
+- Code-quality release: passes Moodle's plugin checks (coding style, documentation comments, stylesheet). No changes to
+  features or settings.
+- The Attendance Notification Log page now uses a Moodle template and the plugin stylesheet instead of inline page
+  code. It looks and works the same.
+
+### Fixed
+
+- Attendance Notification Log: the Today / This Week / This Month / This Year buttons now change the date range, the
+  column headings now change the sort order, and the page numbers now open the right page. Before, all three kept the
+  current setting.
+
 ## [2.11.73] - 2026-10-22
 
 Moodle plugin version: `2026102200`.

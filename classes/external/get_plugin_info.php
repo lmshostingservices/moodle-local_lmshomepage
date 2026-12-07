@@ -48,7 +48,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_plugin_info.
+ */
 class get_plugin_info extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_plugin_info.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([]);
     }
@@ -72,7 +80,7 @@ class get_plugin_info extends \external_api {
         if (is_string($plugindir)) {
             $versionfile = $plugindir . '/version.php';
             if (is_readable($versionfile)) {
-                // version.php assigns its metadata to this local $plugin object.
+                // Version.php assigns its metadata to this local $plugin object.
                 // Use include (not include_once): Moodle may already have loaded
                 // the file elsewhere, but this probe needs a fresh disk read.
                 $plugin = new \stdClass();
@@ -86,10 +94,15 @@ class get_plugin_info extends \external_api {
         return ['release' => $release, 'version' => $version];
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_plugin_info.
+     *
+     * @return \external_single_structure
+     */
     public static function execute_returns(): \external_single_structure {
         return new \external_single_structure([
             'release' => new \external_value(PARAM_TEXT, 'Plugin release string, e.g. "2.11.43"'),
-            'version' => new \external_value(PARAM_INT,  'Plugin version integer, e.g. 2026081100002'),
+            'version' => new \external_value(PARAM_INT, 'Plugin version integer, e.g. 2026081100002'),
         ]);
     }
 }

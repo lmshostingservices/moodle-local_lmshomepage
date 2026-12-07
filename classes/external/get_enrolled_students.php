@@ -64,7 +64,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_enrolled_students.
+ */
 class get_enrolled_students extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_enrolled_students.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'courseids' => new \external_value(
@@ -98,49 +106,49 @@ class get_enrolled_students extends \external_api {
             'roleshortname' => $roleshortname,
         ]);
 
-        // ── Build course ID filter ────────────────────────────────────────
-        $courseWhere = 'c.id != 1 AND c.visible = 1';
-        $courseParams = [];
+        // Build course ID filter.
+        $coursewhere = 'c.id != 1 AND c.visible = 1';
+        $courseparams = [];
 
         if ($courseids !== '') {
             $courseids = preg_replace('/[^0-9,]/', '', $courseids);
             $ids = array_filter(array_map('intval', explode(',', $courseids)));
             if (!empty($ids)) {
                 [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'crs');
-                $courseWhere  .= " AND c.id $insql";
-                $courseParams  = array_merge($courseParams, $inparams);
+                $coursewhere  .= " AND c.id $insql";
+                $courseparams  = array_merge($courseparams, $inparams);
             }
         }
 
-        // ── Build role filter ─────────────────────────────────────────────
-        $roleJoin  = '';
-        $roleWhere = '';
-        $roleParams = [];
+        // Build role filter.
+        $rolejoin  = '';
+        $rolewhere = '';
+        $roleparams = [];
 
         if ($roleshortname !== '') {
             $roleshortname = clean_param($roleshortname, PARAM_ALPHANUMEXT);
-            $roleJoin  = "JOIN {role} r ON r.id = ra.roleid";
-            $roleWhere = "AND r.shortname = :roleshortname";
-            $roleParams['roleshortname'] = $roleshortname;
+            $rolejoin  = "JOIN {role} r ON r.id = ra.roleid";
+            $rolewhere = "AND r.shortname = :roleshortname";
+            $roleparams['roleshortname'] = $roleshortname;
         }
 
-        // ── DB-portable name concatenation ────────────────────────────────
+        // DB-portable name concatenation.
         // $DB->sql_concat() handles NULL coalescing correctly on all engines
         // (MySQL CONCAT, PostgreSQL ||, etc.) — avoids raw CONCAT() in SQL strings.
-        $sqlFullname = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        $sqlfullname = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
 
-        // ── Main query ────────────────────────────────────────────────────
+        // Main query.
         // mdl_context  (contextlevel=50 = CONTEXT_COURSE)
         // mdl_role_assignments  — who has what role in each course context
         // mdl_user_enrolments + mdl_enrol — active enrolment records
-        // mdl_user_lastaccess   — when user last accessed the specific course
+        // mdl_user_lastaccess   — when user last accessed the specific course.
         $sql = "
             SELECT
                 e.courseid,
                 u.id        AS userid,
                 u.firstname,
                 u.lastname,
-                {$sqlFullname} AS fullname,
+                {$sqlfullname} AS fullname,
                 u.suspended,
                 u.deleted,
                 COALESCE(ula.timeaccess, 0) AS lastcourseaccess,
@@ -148,14 +156,14 @@ class get_enrolled_students extends \external_api {
                 COALESCE(ue.timecreated, 0) AS timecreated
             FROM {user_enrolments} ue
             JOIN {enrol}   e   ON e.id   = ue.enrolid
-            JOIN {course}  c   ON c.id   = e.courseid  AND $courseWhere
+            JOIN {course}  c   ON c.id   = e.courseid  AND $coursewhere
             JOIN {user}    u   ON u.id   = ue.userid   AND u.deleted = 0 AND u.id != 1
                                                         AND u.username != 'guest'
             -- role assignment in this course's context
             JOIN {context} ctx ON ctx.contextlevel = 50 AND ctx.instanceid = e.courseid
             JOIN {role_assignments} ra ON ra.userid = u.id AND ra.contextid = ctx.id
-            $roleJoin
-            $roleWhere
+            $rolejoin
+            $rolewhere
             LEFT JOIN {role} r2 ON r2.id = ra.roleid
             LEFT JOIN {user_lastaccess} ula ON ula.userid = u.id AND ula.courseid = e.courseid
             -- only active enrolments (status=0, timeend=0 or timeend in future)
@@ -164,7 +172,7 @@ class get_enrolled_students extends \external_api {
             ORDER BY e.courseid, u.id
         ";
 
-        $rows = $DB->get_recordset_sql($sql, array_merge($courseParams, $roleParams, ['now' => time()]));
+        $rows = $DB->get_recordset_sql($sql, array_merge($courseparams, $roleparams, ['now' => time()]));
 
         $result = [];
         foreach ($rows as $row) {
@@ -173,7 +181,7 @@ class get_enrolled_students extends \external_api {
                 'userid'          => (int)  $row->userid,
                 'fullname'        => (string) trim($row->fullname),
                 'suspended'       => (int)  $row->suspended,
-                'lastcourseaccess'=> (int)  $row->lastcourseaccess,
+                'lastcourseaccess' => (int)  $row->lastcourseaccess,
                 'roleshortname'   => (string) $row->roleshortname,
                 'timecreated'     => (int)  $row->timecreated,
             ];
@@ -183,16 +191,24 @@ class get_enrolled_students extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_enrolled_students.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'courseid'         => new \external_value(PARAM_INT,    'Course ID'),
-                'userid'           => new \external_value(PARAM_INT,    'User ID'),
-                'fullname'         => new \external_value(PARAM_TEXT,   'User full name'),
-                'suspended'        => new \external_value(PARAM_INT,    '1 if account is suspended, 0 otherwise'),
-                'lastcourseaccess' => new \external_value(PARAM_INT,    'Unix timestamp of last access to this course (0 = never)'),
-                'roleshortname'    => new \external_value(PARAM_TEXT,   'Role shortname in this course context'),
-                'timecreated'      => new \external_value(PARAM_INT,    'Unix timestamp when enrolment record was created (0 = unknown)'),
+                'courseid'         => new \external_value(PARAM_INT, 'Course ID'),
+                'userid'           => new \external_value(PARAM_INT, 'User ID'),
+                'fullname'         => new \external_value(PARAM_TEXT, 'User full name'),
+                'suspended'        => new \external_value(PARAM_INT, '1 if account is suspended, 0 otherwise'),
+                'lastcourseaccess' => new \external_value(PARAM_INT, 'Unix timestamp of last access to this course (0 = never)'),
+                'roleshortname'    => new \external_value(PARAM_TEXT, 'Role shortname in this course context'),
+                'timecreated' => new \external_value(
+                    PARAM_INT,
+                    'Unix timestamp when enrolment record was created (0 = unknown)',
+                ),
             ])
         );
     }

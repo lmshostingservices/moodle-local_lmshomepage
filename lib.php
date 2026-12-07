@@ -30,7 +30,6 @@
  * @copyright  2026 College Australia
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Inject the dashboard widget div and loader script before the page footer.
@@ -53,8 +52,13 @@ function local_lmshomepage_before_footer(): string {
     return \local_lmshomepage\hook_callbacks::widget_html();
 }
 
-// ── Internal helpers ────────────────────────────────────────────────────────
+// Internal helpers.
 
+/**
+ * Whether the dashboard widget should be shown on the current page.
+ *
+ * @return bool
+ */
 function _lmshp_is_active(): bool {
     global $PAGE, $USER, $COURSE;
     if (!get_config('local_lmshomepage', 'enabled')) {
@@ -73,14 +77,21 @@ function _lmshp_is_active(): bool {
     }
     // Custom themes (e.g. Wombat) that render the site home as a course view
     // of the site course (SITEID = 1) using the 'course' layout.
-    if ($PAGE->pagelayout === 'course'
+    if (
+        $PAGE->pagelayout === 'course'
         && !empty($COURSE)
-        && (int) $COURSE->id === SITEID) {
+        && (int) $COURSE->id === SITEID
+    ) {
         return true;
     }
     return false;
 }
 
+/**
+ * Returns the configured dashboard API URL without a trailing slash.
+ *
+ * @return string
+ */
 function _lmshp_api_url(): string {
     return rtrim((string) get_config('local_lmshomepage', 'apiurl'), '/');
 }

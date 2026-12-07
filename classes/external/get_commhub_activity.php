@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Read the local_lmshomepage CommHub delivery log for one uniquely matched user.
@@ -23,7 +31,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_commhub_activity.
+ */
 class get_commhub_activity extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_commhub_activity.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'contactemail' => new \external_value(PARAM_EMAIL, 'Exact CRM contact email used to resolve one Moodle user'),
@@ -32,6 +48,14 @@ class get_commhub_activity extends \external_api {
         ]);
     }
 
+    /**
+     * Runs local_lmshomepage_get_commhub_activity.
+     *
+     * @param string $contactemail Exact CRM contact email used to resolve one Moodle user.
+     * @param int $limit Page size, from 1 to 100.
+     * @param int $offset Zero-based page offset.
+     * @return array
+     */
     public static function execute(string $contactemail, int $limit = 20, int $offset = 0): array {
         global $DB;
 
@@ -108,6 +132,11 @@ class get_commhub_activity extends \external_api {
         ];
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_commhub_activity.
+     *
+     * @return \external_single_structure
+     */
     public static function execute_returns(): \external_single_structure {
         return new \external_single_structure([
             'match_status' => new \external_value(PARAM_ALPHANUMEXT, 'matched, missing, or duplicate exact-email match status'),

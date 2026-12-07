@@ -45,7 +45,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_course_completion_counts.
+ */
 class get_course_completion_counts extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_course_completion_counts.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'courseids' => new \external_value(
@@ -63,13 +71,20 @@ class get_course_completion_counts extends \external_api {
         ]);
     }
 
-    public static function execute(string $courseids = '', int $since_timestamp = 0): array {
+    /**
+     * Runs local_lmshomepage_get_course_completion_counts.
+     *
+     * @param string $courseids Optional comma-separated course IDs. Empty = all visible non-site courses.
+     * @param int $sincetimestamp Optional unix timestamp. If > 0, only count completions on or after this date.
+     * @return array
+     */
+    public static function execute(string $courseids = '', int $sincetimestamp = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
             'courseids'        => $courseids,
-            'since_timestamp'  => $since_timestamp,
+            'since_timestamp'  => $sincetimestamp,
         ]);
 
         $params = [];
@@ -85,8 +100,8 @@ class get_course_completion_counts extends \external_api {
             }
         }
 
-        if ($since_timestamp > 0) {
-            $params['since_ts'] = $since_timestamp;
+        if ($sincetimestamp > 0) {
+            $params['since_ts'] = $sincetimestamp;
             $where .= ' AND cc.timecompleted >= :since_ts';
         }
 
@@ -118,11 +133,19 @@ class get_course_completion_counts extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_course_completion_counts.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
                 'courseid'  => new \external_value(PARAM_INT, 'Course ID'),
-                'completed' => new \external_value(PARAM_INT, 'Number of students with timecompleted set (student role only, optionally filtered by since_timestamp)'),
+                'completed' => new \external_value(
+                    PARAM_INT,
+                    'Number of students with timecompleted set (student role only, optionally filtered by since_timestamp)',
+                ),
             ])
         );
     }

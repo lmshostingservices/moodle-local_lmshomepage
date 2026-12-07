@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-// ── Register the notification log report under Site Admin → Reports ──────────
+// Register the notification log report under Site Admin → Reports.
 // This is done outside $hassiteconfig so it's always registered,
 // but admin_externalpage applies its own capability check.
 $ADMIN->add('reports', new admin_externalpage(
@@ -42,10 +42,7 @@ if ($hassiteconfig) {
 
     $ADMIN->add('localplugins', $settings);
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 1 — Dashboard settings
-    // ════════════════════════════════════════════════════════════════════════
-
+    // SECTION 1 — Dashboard settings.
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_dashboard',
         get_string('heading_dashboard', 'local_lmshomepage'),
@@ -84,12 +81,10 @@ if ($hassiteconfig) {
         ''
     ));
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 2 — Reporting exclusions
-    //   These exclusions are applied in the assessment SQL query itself.
-    //   The Trainer Marking Report and dashboard assessment KPIs therefore
-    //   always count the same population.
-    // ════════════════════════════════════════════════════════════════════════
+    // SECTION 2 — Reporting exclusions.
+    // These exclusions are applied in the assessment SQL query itself.
+    // The Trainer Marking Report and dashboard assessment KPIs therefore
+    // always count the same population.
 
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_reporting_exclusions',
@@ -102,7 +97,7 @@ if ($hassiteconfig) {
         get_string('excluded_user_patterns', 'local_lmshomepage'),
         get_string('excluded_user_patterns_desc', 'local_lmshomepage'),
         '',
-        PARAM_RAW, // pipeline-ignore: PARAM_RAW — newline-separated wildcard patterns are split line-by-line by get_assessment_submissions.
+        PARAM_RAW, // Pipeline-ignore: PARAM_RAW — newline-separated wildcard patterns, split line by line when read.
         80,
         8
     ));
@@ -112,15 +107,12 @@ if ($hassiteconfig) {
         get_string('excluded_course_patterns', 'local_lmshomepage'),
         get_string('excluded_course_patterns_desc', 'local_lmshomepage'),
         '',
-        PARAM_RAW, // pipeline-ignore: PARAM_RAW — newline-separated wildcard patterns are split line-by-line by get_assessment_submissions.
+        PARAM_RAW, // Pipeline-ignore: PARAM_RAW — newline-separated wildcard patterns, split line by line when read.
         80,
         8
     ));
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 3 — Attendance KPI monitoring (global settings)
-    // ════════════════════════════════════════════════════════════════════════
-
+    // SECTION 3 — Attendance KPI monitoring (global settings).
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_attendance',
         get_string('heading_attendance', 'local_lmshomepage'),
@@ -161,10 +153,7 @@ if ($hassiteconfig) {
         60
     ));
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 3 — Escalation risk zones (thresholds)
-    // ════════════════════════════════════════════════════════════════════════
-
+    // SECTION 3 — Escalation risk zones (thresholds).
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_escalation',
         get_string('heading_escalation', 'local_lmshomepage'),
@@ -189,11 +178,9 @@ if ($hassiteconfig) {
         6
     ));
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 4 — LOW RISK notification settings
-    //   Zone: between risk_medium_threshold and attendance_kpi_threshold
-    //   Example with defaults: 70 – 79%
-    // ════════════════════════════════════════════════════════════════════════
+    // SECTION 4 — LOW RISK notification settings.
+    // Zone: between risk_medium_threshold and attendance_kpi_threshold
+    // Example with defaults: 70 – 79%.
 
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_low_risk',
@@ -262,11 +249,9 @@ if ($hassiteconfig) {
         10
     ));
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 5 — MEDIUM RISK notification settings
-    //   Zone: between risk_high_threshold and risk_medium_threshold
-    //   Example with defaults: 60 – 69%
-    // ════════════════════════════════════════════════════════════════════════
+    // SECTION 5 — MEDIUM RISK notification settings.
+    // Zone: between risk_high_threshold and risk_medium_threshold
+    // Example with defaults: 60 – 69%.
 
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_medium_risk',
@@ -335,11 +320,9 @@ if ($hassiteconfig) {
         10
     ));
 
-    // ════════════════════════════════════════════════════════════════════════
-    // SECTION 6 — HIGH RISK notification settings
-    //   Zone: below risk_high_threshold
-    //   Example with defaults: below 60%
-    // ════════════════════════════════════════════════════════════════════════
+    // SECTION 6 — HIGH RISK notification settings.
+    // Zone: below risk_high_threshold
+    // Example with defaults: below 60%.
 
     $settings->add(new admin_setting_heading(
         'local_lmshomepage/heading_high_risk',

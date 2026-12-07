@@ -24,8 +24,6 @@
 
 namespace local_lmshomepage;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Hook callbacks for Moodle 5+.
  * Moodle 4.x uses the equivalent lib.php callback functions.
@@ -37,24 +35,26 @@ class hook_callbacks {
      * Called by the Moodle 4.3+ Hooks API via before_standard_head_html_generation.
      * For Moodle < 4.3, the lib.php callback local_lmshomepage_before_standard_html_head()
      * is used instead.
+     *
+     * @param \core\hook\output\before_standard_head_html_generation $hook The hook.
      */
     public static function before_standard_html_head(\core\hook\output\before_standard_head_html_generation $hook): void {
-        static $head_done = false;
-        if ($head_done) {
+        static $headdone = false;
+        if ($headdone) {
             return;
         }
         // The login page is deliberately excluded from the dashboard widget,
         // but the Wombat theme's nested flex wrappers need a small, scoped
         // layout correction so the login card is visible without scrolling.
         if (self::is_wombat_login_page()) {
-            $head_done = true;
+            $headdone = true;
             $hook->add_html(self::wombat_login_css());
             return;
         }
         if (!self::is_active()) {
             return;
         }
-        $head_done = true;
+        $headdone = true;
         $apiurl = self::api_url();
         // Inject full-width override styles inline — avoids calling add_body_class()
         // after output has started (which throws a fatal error in Moodle 5+).
@@ -62,29 +62,33 @@ class hook_callbacks {
         $hook->add_html('<link rel="stylesheet" href="' . s($apiurl . '/moodle-widget.css') . '">');
     }
 
+    /**
+     * Returns the CSS that lets the dashboard use the full page width.
+     *
+     * @return string HTML style element.
+     */
     private static function fullwidth_css(): string {
         return '<style>'
-             // Full-width layout overrides
+             // Full-width layout overrides.
              . '#page,#page-wrapper,#page-content,.main-inner,#region-main,#region-main-box,[role="main"]'
              . '{max-width:100%!important;padding-left:0!important;padding-right:0!important;'
              . 'margin-left:0!important;margin-right:0!important;width:100%!important;}'
              . '.columns-3,.columns-2{display:block!important;}'
-             // Hide standard Moodle sidebars
+             // Hide standard Moodle sidebars.
              . 'aside,#block-region-side-pre,#block-region-side-post{display:none!important;}'
-             // ── Wombat theme specifics ───────────────────────────────────────────
-             // Hide the Wombat custom navbar greeting ("Hi Admin User, Welcome to Wombat!")
+             // Wombat theme specifics.
+             // Hide the Wombat custom navbar greeting ("Hi Admin User, Welcome to Wombat!").
              . '.wombat-custom-navbar{display:none!important;}'
-             // Hide the Wombat sidebar/drawer and hamburger toggle — primary top nav stays visible
+             // Hide the Wombat sidebar/drawer and hamburger toggle — primary top nav stays visible.
              . '.wombat-sidebar,#wombat-menu-toggle,#wombat-sidebar-close{display:none!important;}'
-             // Remove padding/margin from Wombat layout row and content area
+             // Remove padding/margin from Wombat layout row and content area.
              . '.wombat-layout-row{padding:0!important;margin:0!important;display:block!important;}'
              . '.wombat-content-area,.wombat-content-full{padding:0!important;width:100%!important;max-width:100%!important;}'
              // NOTE: .wombat-header / .wombat-top-bar are intentionally NOT hidden —
              // the primary navigation bar must remain accessible so users can navigate
              // away from the home page.  The Wombat theme's own CSS handles the
              // body padding-top offset for its fixed navbar; we must not override it.
-             // ────────────────────────────────────────────────────────────────────
-             // Remove Moodle stub <br> that causes a gap above the widget
+             // Remove Moodle stub <br> that causes a gap above the widget.
              . '[role="main"]>br,#region-main>br,#user-notifications{display:none!important;}'
              // Hide the course/page title area (standard themes) — NOT #page-header
              // because on some themes #page-header contains the primary navigation bar.
@@ -92,10 +96,10 @@ class hook_callbacks {
              // and activity header.  The primary navbar above these is untouched.
              . '.page-context-header,.context-header,.page-header-headings,'
              . '.activity-header,.course-header{display:none!important;}'
-             // Hide the secondary course navigation tabs (Home / Settings / Participants / Reports …)
+             // Hide the secondary course navigation tabs (Home / Settings / Participants / Reports …).
              . '[data-region="secondary-navigation"],.secondary-navigation,'
              . '.nav-tabs.secondary-navigation-tabs,.context-nav,.tertiary-navigation{display:none!important;}'
-             // Hide the default front-page Moodle course content (activities, sections, enrol button)
+             // Hide the default front-page Moodle course content (activities, sections, enrol button).
              . '.course-content,.frontpage-course-list,.frontpage-sections,'
              . '.siteadminnode,.page-mod-type-section{display:none!important;}'
              . '</style>';
@@ -129,17 +133,19 @@ class hook_callbacks {
 
     /**
      * Inject the dashboard container and widget script before the footer.
+     *
+     * @param \core\hook\output\before_footer_html_generation $hook The hook.
      */
     public static function before_footer(\core\hook\output\before_footer_html_generation $hook): void {
-        static $footer_done = false;
-        if ($footer_done || !self::is_active()) {
+        static $footerdone = false;
+        if ($footerdone || !self::is_active()) {
             return;
         }
-        $footer_done = true;
+        $footerdone = true;
         $hook->add_html(self::widget_html());
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
+    // Helpers.
 
     /**
      * Returns true if the user should receive the 'admin' dashboard role.
@@ -151,27 +157,32 @@ class hook_callbacks {
      *  3. has_capability('moodle/site:viewreports') at system context —
      *     catches managers whose role was configured without explicitly
      *     inheriting the manager archetype but who still have report access.
+     *
+     * @param int $userid User id.
+     * @return bool
      */
     private static function user_has_manager_role(int $userid): bool {
         global $DB;
 
-        // ── Check 1: Moodle archetype API ─────────────────────────────────────
+        // Check 1: Moodle archetype API.
         $roleids = [];
         foreach (get_archetype_roles('manager') as $r) {
             $roleids[] = (int) $r->id;
         }
         if (!empty($roleids)) {
-            list($insql, $inparams) = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED);
-            if ($DB->record_exists_select(
-                'role_assignments',
-                "userid = :userid AND roleid $insql",
-                array_merge(['userid' => $userid], $inparams)
-            )) {
+            [$insql, $inparams] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED);
+            if (
+                $DB->record_exists_select(
+                    'role_assignments',
+                    "userid = :userid AND roleid $insql",
+                    array_merge(['userid' => $userid], $inparams)
+                )
+            ) {
                 return true;
             }
         }
 
-        // ── Check 2: Direct DB join on role.archetype column ──────────────────
+        // Check 2: Direct DB join on role.archetype column.
         // This catches custom roles where get_archetype_roles() returns a
         // cached or incomplete list (e.g. right after role creation).
         $sql = "SELECT ra.id
@@ -182,7 +193,7 @@ class hook_callbacks {
             return true;
         }
 
-        // ── Check 3: Capability fallback ──────────────────────────────────────
+        // Check 3: Capability fallback.
         // If the role is configured to grant moodle/site:viewreports at system
         // context (which all manager-archetype roles receive by default), treat
         // the user as admin.
@@ -199,6 +210,9 @@ class hook_callbacks {
      * role anywhere in the system (course context, category context, etc.).
      * This catches non-editing teachers who only have course-level role assignments
      * and therefore won't have the relevant capabilities at the system context.
+     *
+     * @param int $userid User id.
+     * @return bool
      */
     private static function user_has_teacher_role(int $userid): bool {
         global $DB;
@@ -214,7 +228,7 @@ class hook_callbacks {
             return false;
         }
 
-        list($insql, $inparams) = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED);
+        [$insql, $inparams] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED);
         return $DB->record_exists_select(
             'role_assignments',
             "userid = :userid AND roleid $insql",
@@ -222,26 +236,32 @@ class hook_callbacks {
         );
     }
 
+    /**
+     * Whether the dashboard widget should be shown on the current page.
+     *
+     * @return bool
+     */
     private static function is_active(): bool {
         global $PAGE, $USER, $COURSE;
 
-        // ── Hard exclusions — checked FIRST, before any other logic ──────────
+        // Hard exclusions — checked FIRST, before any other logic.
         // The before_standard_head_html_generation hook can fire before Moodle
         // fully populates $PAGE->pagetype / $PAGE->pagelayout in certain
         // contexts (e.g. admin pages, popups, maintenance mode).  These
         // exclusions guarantee we never inject on non-home pages regardless of
         // hook timing.
-        $excluded_layouts = ['admin', 'maintenance', 'login', 'popup', 'embedded', 'secure', 'redirect'];
-        if (!empty($PAGE->pagelayout) && in_array($PAGE->pagelayout, $excluded_layouts, true)) {
+        $excludedlayouts = ['admin', 'maintenance', 'login', 'popup', 'embedded', 'secure', 'redirect'];
+        if (!empty($PAGE->pagelayout) && in_array($PAGE->pagelayout, $excludedlayouts, true)) {
             return false;
         }
-        if (!empty($PAGE->pagetype) && (
+        if (
+            !empty($PAGE->pagetype) && (
             str_starts_with($PAGE->pagetype, 'admin-') ||
             str_starts_with($PAGE->pagetype, 'my-')
-        )) {
+            )
+        ) {
             return false;
         }
-        // ─────────────────────────────────────────────────────────────────────
 
         if (!get_config('local_lmshomepage', 'enabled')) {
             return false;
@@ -265,9 +285,11 @@ class hook_callbacks {
         // case pagetype is 'course-view-*' and pagelayout is 'course', so the
         // checks above would both be false.  Matching on SITEID ensures we
         // only activate on the site course, not on regular course pages.
-        if ($PAGE->pagelayout === 'course'
+        if (
+            $PAGE->pagelayout === 'course'
             && !empty($COURSE)
-            && (int) $COURSE->id === SITEID) {
+            && (int) $COURSE->id === SITEID
+        ) {
             return true;
         }
         return false;
@@ -286,12 +308,22 @@ class hook_callbacks {
         return $PAGE->pagelayout === 'login' || $PAGE->pagetype === 'login-index';
     }
 
+    /**
+     * Returns the configured dashboard API URL without a trailing slash.
+     *
+     * @return string
+     */
     private static function api_url(): string {
         return rtrim((string) get_config('local_lmshomepage', 'apiurl'), '/');
     }
 
+    /**
+     * Returns the dashboard widget container and loader script, once per page.
+     *
+     * @return string HTML, or an empty string when not needed.
+     */
     public static function widget_html(): string {
-        // ── Single-render guarantee ───────────────────────────────────────────
+        // Single-render guarantee.
         // This guard lives here — not in the callers — because on Moodle 4.3–4.5
         // BOTH lib.php's local_lmshomepage_before_footer() AND the Hooks API
         // before_footer() callback call this function within the same PHP request.
@@ -299,9 +331,9 @@ class hook_callbacks {
         // static variables that cannot block the cross-path second call.
         // Only by guarding inside widget_html() itself is the static shared
         // across all call paths:
-        //   Moodle 4.0–4.2 → only lib.php fires         → 1 call  ✓
-        //   Moodle 4.3–4.5 → lib.php + Hooks API fire   → 1 call  ✓
-        //   Moodle 5.0+    → only Hooks API fires        → 1 call  ✓
+        // Moodle 4.0–4.2 → only lib.php fires         → 1 call  ✓
+        // Moodle 4.3–4.5 → lib.php + Hooks API fire   → 1 call  ✓
+        // Moodle 5.0+    → only Hooks API fires        → 1 call  ✓.
         static $rendered = false;
         if ($rendered) {
             return '';
@@ -314,11 +346,11 @@ class hook_callbacks {
         $apitoken = (string) get_config('local_lmshomepage', 'apitoken');
         $siteid   = clean_param((string) get_config('local_lmshomepage', 'siteid'), PARAM_ALPHANUMEXT);
 
-        // fullname() returns the user's display name. s() encodes it for safe
+        // Fullname() returns the user's display name. s() encodes it for safe
         // embedding in an HTML attribute value (escapes <, >, ", &, ').
-        $username  = (!empty($USER) && !isguestuser($USER)) ? s(fullname($USER))   : '';
-        $firstname = (!empty($USER) && !isguestuser($USER)) ? s($USER->firstname)  : '';
-        $userid    = (!empty($USER) && !isguestuser($USER)) ? (int) $USER->id      : 0;
+        $username  = (!empty($USER) && !isguestuser($USER)) ? s(fullname($USER)) : '';
+        $firstname = (!empty($USER) && !isguestuser($USER)) ? s($USER->firstname) : '';
+        $userid    = (!empty($USER) && !isguestuser($USER)) ? (int) $USER->id : 0;
 
         // Determine role.
         // When a Moodle admin uses "Log in as" on a student profile, $USER becomes
@@ -327,24 +359,28 @@ class hook_callbacks {
         $context = \context_system::instance();
         if (!isloggedin() || isguestuser($USER)) {
             $role = 'guest';
-        } elseif (\core\session\manager::is_loggedinas()) {
+        } else if (\core\session\manager::is_loggedinas()) {
             // Admin is impersonating a student — always show learner view.
             $role = 'learner';
-        } elseif (is_siteadmin($USER)
+        } else if (
+            is_siteadmin($USER)
             || has_capability('moodle/site:viewreports', $context)
             || has_capability('moodle/site:viewparticipants', $context)
-            || self::user_has_manager_role($USER->id)) {
+            || self::user_has_manager_role($USER->id)
+        ) {
             $role = 'admin';
-        } elseif (has_capability('moodle/grade:viewall', $context)
+        } else if (
+            has_capability('moodle/grade:viewall', $context)
                || has_capability('moodle/course:update', $context)
                || has_capability('gradereport/grader:view', $context)
-               || self::user_has_teacher_role($USER->id)) {
+               || self::user_has_teacher_role($USER->id)
+        ) {
             $role = 'teacher';
         } else {
             $role = 'learner';
         }
 
-        $cachebust = date('YmdH'); // Changes every hour — forces fresh widget fetch
+        $cachebust = date('YmdH'); // Changes every hour — forces fresh widget fetch.
 
         // Guard script is served as a static external file from the plugin
         // directory (same Moodle origin → CSP-safe). It uses a window flag +

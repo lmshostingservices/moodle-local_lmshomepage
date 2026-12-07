@@ -5,12 +5,20 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Return course activity completion and standard-log view timestamps for one user.
  *
  * @package    local_lmshomepage
- * @copyright 2026 College Australia
+ * @copyright  2026 College Australia
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -20,7 +28,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_activity_views.
+ */
 class get_activity_views extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_activity_views.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'courseid' => new \external_value(PARAM_INT, 'Course ID', VALUE_REQUIRED),
@@ -28,6 +44,13 @@ class get_activity_views extends \external_api {
         ]);
     }
 
+    /**
+     * Runs local_lmshomepage_get_activity_views.
+     *
+     * @param int $courseid Course ID.
+     * @param int $userid Student user ID.
+     * @return array
+     */
     public static function execute(int $courseid, int $userid): array {
         global $DB;
 
@@ -101,6 +124,7 @@ class get_activity_views extends \external_api {
                 }
             } catch (\Throwable $e) {
                 // The module may have been removed while its course-module row remains.
+                debugging('Could not read activity names for ' . $modname . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
             }
         }
 
@@ -125,7 +149,7 @@ class get_activity_views extends \external_api {
         // cannot safely reuse the same named placeholder more than once.
         [$ctxsql, $ctxparams] = $DB->get_in_or_equal(array_keys($modules), SQL_PARAMS_NAMED, 'ctxcm');
         [$objsql, $objparams] = $DB->get_in_or_equal(array_keys($modules), SQL_PARAMS_NAMED, 'objcm');
-        $logrs = $DB->get_recordset_sql("
+        $logsql = "
             SELECT id, contextinstanceid, objectid, eventname, action, target, timecreated
               FROM {logstore_standard_log}
              WHERE courseid = :logcourseid
@@ -139,7 +163,8 @@ class get_activity_views extends \external_api {
                    OR LOWER(action) = 'viewed'
                )
              ORDER BY timecreated ASC, id ASC
-        ", array_merge(
+        ";
+        $logrs = $DB->get_recordset_sql($logsql, array_merge(
             ['logcourseid' => $courseid, 'loguserid' => $userid],
             $ctxparams,
             $objparams
@@ -167,6 +192,11 @@ class get_activity_views extends \external_api {
         return array_values($modules);
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_activity_views.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(new \external_single_structure([
             'cmid' => new \external_value(PARAM_INT, 'Course module ID'),

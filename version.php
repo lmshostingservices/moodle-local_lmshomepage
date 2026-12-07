@@ -24,11 +24,12 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026102200;        // YYYYMMDDNN — standard 10-digit Moodle format; NN = 00–99 daily increment
-$plugin->requires  = 2022041900;        // Moodle 4.0+
+$plugin->version   = 2026120700;        // YYYYMMDDNN — standard 10-digit Moodle format; NN = 00–99 daily increment.
+$plugin->requires  = 2022041900;        // Moodle 4.0+.
 $plugin->component = 'local_lmshomepage';
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '2.11.73';         // 2.11.73: bounded, permission-checked completion batches with optional conservative delta.
+$plugin->release   = '2.11.74';         // 2.11.74: passes Moodle's plugin checks; report links fixed.
+                                         // 2.11.73: bounded, permission-checked completion batches, optional conservative delta.
                                           // 2.11.71: intermediate reader delivery; superseded before install.
                                           // 2.11.69: use Moodle's canonical two-argument plugin directory lookup.
                                           // 2.11.68: period-based student activity and exact-match CommHub log reader.
@@ -67,37 +68,37 @@ $plugin->release   = '2.11.73';         // 2.11.73: bounded, permission-checked 
                                          // into the web service output buffer.
                                          // 2.11.54: Reconciled reporting sources and recordset handling.
                                          // Bug 1 (RPT-16): Group column showed trainer name instead of group.
-                                         //   get_assessment_submissions + get_trainer_allocations: the group
-                                         //   dedup subquery selected MIN(group_id/name) with no filter on group
-                                         //   type. Trainer-allocation pseudo-groups (e.g. "Steph", "Mel") are
-                                         //   real Moodle groups and were selected when a student had no real
-                                         //   cohort group. Fixed: added NOT EXISTS in both group subqueries to
-                                         //   exclude groups whose name matches any trainername profile field
-                                         //   value. Group now returns blank when no real group exists.
+                                         // get_assessment_submissions + get_trainer_allocations: the group
+                                         // dedup subquery selected MIN(group_id/name) with no filter on group
+                                         // type. Trainer-allocation pseudo-groups (e.g. "Steph", "Mel") are
+                                         // real Moodle groups and were selected when a student had no real
+                                         // cohort group. Fixed: added NOT EXISTS in both group subqueries to
+                                         // exclude groups whose name matches any trainername profile field
+                                         // value. Group now returns blank when no real group exists.
                                          // Bug 2 (RPT-17): Staff accounts appearing as students in Marking
-                                         //   Report. Staff test accounts (Steph, Mel) held active student role
-                                         //   enrolments so the SQL student-role filter passed. Fixed in PHP
-                                         //   post-processing: rows with no cohort AND no training plan are
-                                         //   skipped. Guard: only applied when TP tables exist, so genuine
-                                         //   uncohorted students on sites without the training plan block are
-                                         //   unaffected.
+                                         // Report. Staff test accounts (Steph, Mel) held active student role
+                                         // enrolments so the SQL student-role filter passed. Fixed in PHP
+                                         // post-processing: rows with no cohort AND no training plan are
+                                         // skipped. Guard: only applied when TP tables exist, so genuine
+                                         // uncohorted students on sites without the training plan block are
+                                         // unaffected.
                                          // No schema changes.
                                          // 2.11.52: Seven report fixes (RPT-3/8/9/11/13/14/15).
                                          // get_completed_units: uses local_finalmarkingsheet.deemedcompetentdate
-                                         //   (status='approved') as primary completion source when table present,
-                                         //   falling back to course_completions.timecompleted (RPT-3 alignment).
+                                         // (status='approved') as primary completion source when table present,
+                                         // falling back to course_completions.timecompleted (RPT-3 alignment).
                                          // get_assessment_submissions: adds has_training_plan field (1 if student
-                                         //   has a TP due date, 0 if falling back to native assign.duedate).
-                                         //   Client filter "Training Plan only" hides students with no plan (RPT-9).
+                                         // has a TP due date, 0 if falling back to native assign.duedate).
+                                         // Client filter "Training Plan only" hides students with no plan (RPT-9).
                                          // get_trainer_allocations: group query now filters to visible courses
-                                         //   (JOIN {course} gc ON gc.visible=1) to match enrolment scope (RPT-15).
+                                         // (JOIN {course} gc ON gc.visible=1) to match enrolment scope (RPT-15).
                                          // Dashboard assessment-status KPI: days_lookback changed 180→365 to match
-                                         //   getWombatReportMarking window — aligns overdueSubmissions / gradingBacklog
-                                         //   KPI counts with Trainer Marking Report CSV totals (RPT-8 / RPT-11).
+                                         // getWombatReportMarking window — aligns overdueSubmissions / gradingBacklog
+                                         // KPI counts with Trainer Marking Report CSV totals (RPT-8 / RPT-11).
                                          // Matrix "View marking report" link: replaced wouter <Link> with hard
-                                         //   window.location.href navigation so URL params re-read on mount (RPT-13).
+                                         // window.location.href navigation so URL params re-read on mount (RPT-13).
                                          // Matrix CSV: switched from transposed (unit-rows, student-columns) to long
-                                         //   format (one row per student × unit) with items_complete/items_total (RPT-14).
+                                         // format (one row per student × unit) with items_complete/items_total (RPT-14).
                                          // 2.11.51: get_trainer_allocations now returns real group_name — added a
                                          // GROUP BY subquery on {groups_members} + {groups} to resolve the
                                          // alphabetically-first Moodle group name per student. Previously the field

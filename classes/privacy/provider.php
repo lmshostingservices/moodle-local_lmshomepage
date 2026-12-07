@@ -26,8 +26,6 @@ namespace local_lmshomepage\privacy;
 
 use core_privacy\local\metadata\null_provider;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Privacy API: this plugin stores no personal data.
  *

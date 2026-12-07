@@ -1,0 +1,323 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_lmshomepage/report
+
+    Attendance notification log admin report (report.php).
+
+    Classes required for JS:
+    * lr-adv-toggle
+
+    Context variables required for this template:
+    * reporturl - Report page URL
+    * csvurl - CSV export URL
+    * latestsent - When the last notification was sent, or empty
+    * all, totalcount, uniquestudents, todaycount, high, medium, low - Formatted counts
+    * riskpills, datepills, courses, recipoptions, headers, rows - Lists
+    * pagination - Pagination data, or null
+
+    Example context (json):
+    {
+        "reporturl": "https://example.com/local/lmshomepage/report.php",
+        "csvurl": "https://example.com/local/lmshomepage/report.php?export=csv",
+        "latestsent": "7 Dec 2026 at 9:00am",
+        "all": "12",
+        "filteredrisk": "",
+        "riskpills": [{"url": "#", "cls": "all", "active": true, "label": "All notifications", "count": "12"}],
+        "datepills": [{"url": "#", "active": false, "label": "Today"}],
+        "totalcount": "12",
+        "uniquestudents": "5",
+        "todaycount": "1",
+        "todaydate": "7 Dec 2026",
+        "high": "2",
+        "medium": "4",
+        "low": "6",
+        "highurl": "#",
+        "mediumurl": "#",
+        "lowurl": "#",
+        "advancedactive": false,
+        "sort": "timesent",
+        "dir": "DESC",
+        "risklevel": "all",
+        "datefrom": "2026-11-07",
+        "dateto": "2026-12-07",
+        "courses": [{"id": 2, "name": "First aid", "selected": false}],
+        "recipoptions": [{"value": "all", "label": "All recipients", "selected": true}],
+        "student": "",
+        "shown": "12",
+        "plural": true,
+        "presetlabel": "Month",
+        "coursefilter": false,
+        "hasrecords": true,
+        "headers": [{"url": "#", "label": "Date / Time", "arrow": " ↓"}],
+        "rows": [{
+            "risklevel": "high", "date": "7 Dec 2026", "time": "09:00",
+            "studentname": "Sam Student", "studentemail": "sam@example.com",
+            "coursename": "First aid", "activityname": "Attendance",
+            "pct": 50, "pctwidth": 50, "pctcolour": "#ef4444",
+            "riskbadge": {"label": "High Risk", "colour": "#7f1d1d", "background": "#fef2f2", "border": "#f87171"},
+            "recipbadge": {"label": "Student", "colour": "#1e3a8a", "background": "#dbeafe", "border": "#93c5fd"},
+            "recipientname": "Sam Student", "subject": "Attendance reminder"
+        }],
+        "pagination": null
+    }
+}}
+<div class="lrw">
+
+    <div class="lr-hero">
+        <div class="lr-hero-inner">
+            <div style="flex:1;min-width:220px;">
+                <h1>📬 Attendance Notification Log</h1>
+                <p class="lr-hero-sub">
+                    {{#latestsent}}Last sent: <strong>{{latestsent}}</strong> &nbsp;·&nbsp;{{/latestsent}}
+                    <strong>{{all}}</strong> records in period
+                    {{#filteredrisk}}&nbsp;·&nbsp; filtered: <strong>{{filteredrisk}} Risk</strong>{{/filteredrisk}}
+                </p>
+            </div>
+            <a href="{{csvurl}}" class="lr-export-btn">⬇ Export CSV</a>
+        </div>
+    </div>
+
+    <div class="lr-qf-bar">
+        <div class="lr-qf-section">
+            <div class="lr-qf-label">🎯 Risk level</div>
+            <div class="lr-pill-row">
+                {{#riskpills}}
+                <a href="{{url}}" class="lr-risk-pill {{cls}}{{#active}} active{{/active}}">
+                    {{label}}
+                    <span class="lr-pill-count">{{count}}</span>
+                </a>
+                {{/riskpills}}
+            </div>
+        </div>
+
+        <div style="width:1px;background:#e2e8f0;height:52px;flex-shrink:0;"></div>
+
+        <div class="lr-qf-section">
+            <div class="lr-qf-label">📅 Date range</div>
+            <div class="lr-pill-row">
+                {{#datepills}}
+                <a href="{{url}}" class="lr-date-pill{{#active}} active{{/active}}">{{label}}</a>
+                {{/datepills}}
+            </div>
+        </div>
+
+        <div style="margin-left:auto;text-align:right;flex-shrink:0;">
+            <div style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:3px;">
+                Showing
+            </div>
+            <div style="font-size:1.4rem;font-weight:900;color:#1e293b;line-height:1;">{{totalcount}}</div>
+            <div style="font-size:.72rem;color:#94a3b8;">of {{all}} total</div>
+        </div>
+    </div>
+
+    <div class="lr-stats">
+        <div class="lr-stat s-total">
+            <div class="sl">Total sent</div>
+            <div class="sv">{{all}}</div>
+            <div class="ss">in period</div>
+        </div>
+        <div class="lr-stat s-unique">
+            <div class="sl">Students affected</div>
+            <div class="sv">{{uniquestudents}}</div>
+            <div class="ss">unique learners</div>
+        </div>
+        <div class="lr-stat s-today">
+            <div class="sl">Sent today</div>
+            <div class="sv">{{todaycount}}</div>
+            <div class="ss">{{todaydate}}</div>
+        </div>
+        <a class="lr-stat s-high" href="{{highurl}}">
+            <span class="sl">🔴 High risk</span>
+            <span class="sv">{{high}}</span>
+            <span class="ss">click to filter</span>
+        </a>
+        <a class="lr-stat s-medium" href="{{mediumurl}}">
+            <span class="sl">🟠 Medium risk</span>
+            <span class="sv">{{medium}}</span>
+            <span class="ss">click to filter</span>
+        </a>
+        <a class="lr-stat s-low" href="{{lowurl}}">
+            <span class="sl">🟡 Low risk</span>
+            <span class="sv">{{low}}</span>
+            <span class="ss">click to filter</span>
+        </a>
+    </div>
+
+    <div class="lr-adv-wrap">
+        <button type="button" class="lr-adv-toggle" aria-expanded="{{#advancedactive}}true{{/advancedactive}}{{^advancedactive}}false{{/advancedactive}}" aria-controls="lr-adv-body">
+            <span class="lr-adv-icon">{{#advancedactive}}▼{{/advancedactive}}{{^advancedactive}}▶{{/advancedactive}}</span>
+            Advanced filters
+            {{#advancedactive}}
+            <span style="background:#1e3a5f;color:#fff;border-radius:999px;padding:1px 8px;font-size:.68rem;">active</span>
+            {{/advancedactive}}
+        </button>
+        <div class="lr-adv-body{{^advancedactive}} hidden{{/advancedactive}}" id="lr-adv-body">
+            <form method="get" action="{{reporturl}}">
+                <input type="hidden" name="sort" value="{{sort}}">
+                <input type="hidden" name="dir" value="{{dir}}">
+                <input type="hidden" name="risk_level" value="{{risklevel}}">
+
+                <div class="lr-fi">
+                    <label for="lr-date-from">Date from</label>
+                    <input type="date" id="lr-date-from" name="date_from" value="{{datefrom}}">
+                </div>
+                <div class="lr-fi">
+                    <label for="lr-date-to">Date to</label>
+                    <input type="date" id="lr-date-to" name="date_to" value="{{dateto}}">
+                </div>
+                <div class="lr-fi">
+                    <label for="lr-courseid">Course</label>
+                    <select id="lr-courseid" name="courseid">
+                        <option value="0">All courses</option>
+                        {{#courses}}
+                        <option value="{{id}}"{{#selected}} selected{{/selected}}>{{name}}</option>
+                        {{/courses}}
+                    </select>
+                </div>
+                <div class="lr-fi">
+                    <label for="lr-recipient-type">Recipient type</label>
+                    <select id="lr-recipient-type" name="recipient_type">
+                        {{#recipoptions}}
+                        <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+                        {{/recipoptions}}
+                    </select>
+                </div>
+                <div class="lr-fi">
+                    <label for="lr-student-name">Student name</label>
+                    <input type="text" id="lr-student-name" name="student_name" value="{{student}}" placeholder="Search…">
+                </div>
+                <div class="lr-adv-actions">
+                    <button type="submit" class="lr-btn-p">Apply</button>
+                    <a href="{{reporturl}}" class="lr-btn-g">Reset all</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="lr-table-card">
+        <div class="lr-table-hdr">
+            <div>
+                <div class="lr-count">
+                    Showing <strong>{{shown}}</strong>
+                    of <strong>{{totalcount}}</strong> record{{#plural}}s{{/plural}}
+                </div>
+                <div class="lr-active-chips" style="margin-top:6px;">
+                    {{#filteredrisk}}<span class="lr-chip">Risk: {{filteredrisk}}</span>{{/filteredrisk}}
+                    <span class="lr-chip">📅 {{presetlabel}}</span>
+                    {{#coursefilter}}<span class="lr-chip">Course filter active</span>{{/coursefilter}}
+                    {{#student}}<span class="lr-chip">Student: "{{student}}"</span>{{/student}}
+                </div>
+            </div>
+            <a href="{{csvurl}}" class="lr-btn-g" style="font-size:.8rem;">⬇ Export CSV</a>
+        </div>
+
+        {{^hasrecords}}
+        <div class="lr-empty">
+            <div class="lr-empty-icon">📭</div>
+            <h3>No notifications found</h3>
+            <p>No attendance notifications match the current filters. Try a different date range or risk level.</p>
+            <a href="{{reporturl}}" class="lr-btn-p" style="display:inline-block;margin-top:16px;">Clear all filters</a>
+        </div>
+        {{/hasrecords}}
+        {{#hasrecords}}
+        <div style="overflow-x:auto;">
+            <table class="lr-tbl">
+                <thead>
+                    <tr>
+                        {{#headers}}
+                        <th>
+                            <a href="{{url}}" style="color:inherit;text-decoration:none;display:flex;align-items:center;gap:4px;white-space:nowrap;">
+                                {{label}}<span style="opacity:.5;font-size:.7em;">{{arrow}}</span>
+                            </a>
+                        </th>
+                        {{/headers}}
+                        <th>Recipient name</th>
+                        <th>Subject sent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rows}}
+                    <tr class="row-{{risklevel}}">
+                        <td class="td-dt">
+                            <div style="font-weight:600;color:#374151;">{{date}}</div>
+                            <div style="color:#94a3b8;font-size:.76rem;">{{time}}</div>
+                        </td>
+                        <td>
+                            <div class="td-name">{{studentname}}</div>
+                            <div class="td-email">{{studentemail}}</div>
+                        </td>
+                        <td>
+                            <div class="td-course">{{coursename}}</div>
+                            <div class="td-act">{{activityname}}</div>
+                        </td>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:7px;min-width:100px;">
+                                <div style="flex:1;background:#e2e8f0;border-radius:999px;height:7px;overflow:hidden;">
+                                    <div style="width:{{pctwidth}}%;height:7px;background:{{pctcolour}};border-radius:999px;"></div>
+                                </div>
+                                <span style="font-size:.8rem;font-weight:800;color:{{pctcolour}};min-width:34px;text-align:right;">{{pct}}%</span>
+                            </div>
+                        </td>
+                        {{#riskbadge}}
+                        <td>
+                            <span class="lr-badge" style="background:{{background}};color:{{colour}};border-color:{{border}};">{{label}}</span>
+                        </td>
+                        {{/riskbadge}}
+                        {{#recipbadge}}
+                        <td>
+                            <span class="lr-badge" style="background:{{background}};color:{{colour}};border-color:{{border}};">{{label}}</span>
+                        </td>
+                        {{/recipbadge}}
+                        <td style="color:#374151;font-size:.82rem;">{{recipientname}}</td>
+                        <td class="td-subj" title="{{subject}}">{{subject}}</td>
+                    </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        </div>
+
+        {{#pagination}}
+        <div class="lr-pages">
+            {{#prevurl}}<a href="{{prevurl}}" class="lr-pg">← Prev</a>{{/prevurl}}
+            {{#firsturl}}<a href="{{firsturl}}" class="lr-pg">1</a>{{/firsturl}}
+            {{#gapbefore}}<span class="lr-pg-info">…</span>{{/gapbefore}}
+            {{#pages}}
+            <a href="{{url}}" class="lr-pg{{#current}} cur{{/current}}">{{number}}</a>
+            {{/pages}}
+            {{#lasturl}}
+            {{#gapafter}}<span class="lr-pg-info">…</span>{{/gapafter}}
+            <a href="{{lasturl}}" class="lr-pg">{{lastnumber}}</a>
+            {{/lasturl}}
+            {{#nexturl}}<a href="{{nexturl}}" class="lr-pg">Next →</a>{{/nexturl}}
+            <span class="lr-pg-info">Page {{currentnumber}} of {{totalpages}} &nbsp;({{totalrecords}} records)</span>
+        </div>
+        {{/pagination}}
+        {{/hasrecords}}
+    </div>
+</div>
+{{#js}}
+document.querySelectorAll('.lrw .lr-adv-toggle').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var body = document.getElementById('lr-adv-body');
+        var icon = btn.querySelector('.lr-adv-icon');
+        var closed = body.classList.toggle('hidden');
+        icon.textContent = closed ? '▶' : '▼';
+        btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
+    });
+});
+{{/js}}

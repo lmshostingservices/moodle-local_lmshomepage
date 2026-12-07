@@ -30,17 +30,15 @@
  * @copyright  2026 College Australia
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 defined('MOODLE_INTERNAL') || die();
 
-/**
- * Custom web service functions exposed by this plugin.
- *
- * These functions are implemented in classes/external/ and are added to
- * the "LMS Homepage Dashboard" service automatically on plugin upgrade.
- */
+// Custom web service functions exposed by this plugin.
+// These functions are implemented in classes/external/ and are added to
+// the "LMS Homepage Dashboard" service automatically on plugin upgrade.
 $functions = [
 
-    // ── 1. Active (non-suspended) user count ────────────────────────────────
+    // 1. Active (non-suspended) user count.
     // Fixes the gap where core_enrol_get_enrolled_users never returns the
     // `suspended` field under limited-permission tokens.
     'local_lmshomepage_get_active_user_count' => [
@@ -53,7 +51,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 2. Course completion counts ──────────────────────────────────────────
+    // 2. Course completion counts.
     // Returns per-course completion counts from mdl_course_completions, which
     // is the authoritative source of truth for course-level completion tracking.
     // Replaces the grade-ratio approximation used on all 6 dashboards.
@@ -67,7 +65,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 3. Monthly active user count ─────────────────────────────────────────
+    // 3. Monthly active user count.
     // Returns the number of distinct users who accessed any course in the last
     // N days (default 30). Uses mdl_user_lastaccess — more accurate than
     // filtering enrolled users by lastcourseaccess in our app layer.
@@ -81,7 +79,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 4. Bulk enrolled students ────────────────────────────────────────────
+    // 4. Bulk enrolled students.
     // Replaces N individual core_enrol_get_enrolled_users calls (one per course)
     // with a single database query returning all enrolled students across all
     // courses. Critically, includes the `suspended` field that the standard
@@ -96,9 +94,9 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── VET Reporting functions (Wombat Reporter & future clients) ───────────
+    // VET Reporting functions (Wombat Reporter & future clients).
 
-    // ── 5. Student inactivity ─────────────────────────────────────────────────
+    // 5. Student inactivity.
     // Returns students who have not accessed any course for N or more days.
     // Joins the trainername custom profile field for trainer attribution.
     'local_lmshomepage_get_student_inactivity' => [
@@ -111,7 +109,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 6. Completed units ────────────────────────────────────────────────────
+    // 6. Completed units.
     // Returns one row per completed activity per student within a date range.
     // Includes unit code (from cm.idnumber), cohort, group, and trainer.
     'local_lmshomepage_get_completed_units' => [
@@ -124,7 +122,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 6a. All categories (including hidden) ────────────────────────────────
+    // 6a. All categories (including hidden).
     // Reads mdl_course_categories directly, bypassing core_course_get_categories
     // which filters out hidden categories unless the token user has
     // moodle/category:viewhiddencategories.
@@ -138,7 +136,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 6b. Per-course completion report ─────────────────────────────────────
+    // 6b. Per-course completion report.
     // Returns one row per enrolled student with per-activity AND course-level
     // completion data for a single course.  Reads directly from
     // mdl_course_modules_completion.timecompleted (INITIAL date) and
@@ -164,7 +162,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 7. Assessment submissions ─────────────────────────────────────────────
+    // 7. Assessment submissions.
     // Returns one row per assignment per student with VET status (NYS/IP/
     // Submitted/Graded), due date, overdue days, and trainer email.
     // Powers Trainer Marking report and all three notification automations.
@@ -178,7 +176,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 8. Cohort progress matrix ─────────────────────────────────────────────
+    // 8. Cohort progress matrix.
     // Returns a flat unit × student completion grid for a cohort.
     // The calling app assembles this into the matrix report view.
     // VET outcome codes: NYS, IP, C, CT, RPL.
@@ -192,7 +190,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 9. Trainer allocations ────────────────────────────────────────────────
+    // 9. Trainer allocations.
     // Returns all enrolled students with their trainername profile field
     // resolved to a trainer name. Unallocated students are included with
     // trainer_id = 0.
@@ -206,7 +204,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 10. CommHub logger ────────────────────────────────────────────────────
+    // 10. CommHub logger.
     // Writes a communication record to local_lmshomepage_commhub.
     // Called by the LMS Hosting Services server after every automated
     // notification (M7 reminder, M8 escalation, M9 marking alert).
@@ -248,7 +246,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 11. Get trainers ──────────────────────────────────────────────────────
+    // 11. Get trainers.
     // Returns all editingteacher/teacher users with their allocated student
     // count from the trainername profile field.
     // Used by M8 Day 15 and M9 automation to send per-trainer reports.
@@ -262,7 +260,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 12. Get admin emails ──────────────────────────────────────────────────
+    // 12. Get admin emails.
     // Returns site administrator user IDs, names, and emails.
     // Used by M8 Day 30 to send the full escalation report to all admins.
     'local_lmshomepage_get_admin_emails' => [
@@ -275,7 +273,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 13. VET Grade Report ──────────────────────────────────────────────
+    // 13. VET Grade Report.
     // Returns one row per student × grade-item with VET competency status
     // (C / NYC / RPL / CT) derived from the Moodle grade scale.
     // Supports all 5 grade report types (1A–1E) via server-side filtering.
@@ -289,7 +287,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 14. Attendance Report ─────────────────────────────────────────────
+    // 14. Attendance Report.
     // Returns per-student attendance summary (sessions attended/missed,
     // attendance %, at-risk flag) from mod_attendance.
     // Supports all 3 attendance report types (2A–2C) via server-side filtering.
@@ -303,7 +301,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 15a. Slim course list ─────────────────────────────────────────────
+    // 15a. Slim course list.
     // Single-query replacement for core_course_get_courses.
     // Returns only {id, fullname, shortname, categoryid, visible, numsections}
     // — ~50× smaller payload than the full course objects.
@@ -326,7 +324,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 16. Competencies this Month ───────────────────────────────────────
+    // 16. Competencies this Month.
     // Dashboard Data Review (12 Aug 2026), Issue 1. Replaces the old "Units
     // Completed this Month" KPI's raw mdl_course_completions count (which
     // mixed in RPL/CT outcomes) with a count sourced only from approved
@@ -341,7 +339,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 17. RPLs this Month ───────────────────────────────────────────────
+    // 17. RPLs this Month.
     // Dashboard Data Review (12 Aug 2026), Issue 1. Companion to
     // get_competencies_this_month — Training Plan records with outcome=RPL
     // whose enddate falls in the target period.
@@ -355,7 +353,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 18. Enrolled this Month (deduped, cohort-keyed) ───────────────────
+    // 18. Enrolled this Month (deduped, cohort-keyed).
     // Dashboard Data Review (12 Aug 2026), Issue 2. Replaces the old
     // "Enrolled this Month" figure (one row per course enrolment, so a
     // student in N courses counted N times) with one row per student, dated
@@ -370,7 +368,7 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 0. Plugin version info ───────────────────────────────────────────────
+    // 0. Plugin version info.
     // Returns the installed plugin release string and version integer.
     // Lets the LMS Hosting Services admin panel verify the exact version on
     // each client site without Moodle admin credentials.
@@ -384,11 +382,11 @@ $functions = [
         'services'      => ['lmshomepage_dashboard'],
     ],
 
-    // ── 15. User Courses (bulk) ───────────────────────────────────────────
+    // 15. User Courses (bulk).
     // Single-call replacement for the 3-request-per-learner pattern:
-    //   gradereport_overview_get_course_grades (course discovery)
-    //   + N × core_completion_get_course_completion_status
-    //   + N × core_completion_get_activities_completion_status
+    // gradereport_overview_get_course_grades (course discovery)
+    // + N × core_completion_get_course_completion_status
+    // + N × core_completion_get_activities_completion_status
     // For a student with 10 courses this reduces 21 Moodle REST calls to 1.
     'local_lmshomepage_get_user_courses' => [
         'classname'     => \local_lmshomepage\external\get_user_courses::class,
@@ -402,91 +400,88 @@ $functions = [
 
 ];
 
-/**
- * Service definition — created automatically on plugin install/upgrade.
- *
- * shortname must be unique across the Moodle site.
- * restrictedusers = 0  → any authorised user may hold a token for this service.
- * enabled = 1          → active immediately after install.
- */
+// Service definition, created automatically on plugin install/upgrade.
+// The shortname must be unique across the Moodle site.
+// Setting restrictedusers = 0 means any authorised user may hold a token for this service.
+// Setting enabled = 1 makes it active immediately after install.
 $services = [
     'LMS Homepage Dashboard' => [
         'shortname'        => 'lmshomepage_dashboard',
         'functions'        => [
-            // ── Core ────────────────────────────────────────────────────────
-            'core_webservice_get_site_info',                        // site name, Moodle version, current user
-            'core_course_get_courses',                              // full course list
-            'core_course_get_contents',                             // course sections + modules (finds attendance instance IDs)
-            'core_enrol_get_enrolled_users',                        // students & teachers per course
-            'core_user_get_users',                                  // user lookup by field
-            'core_completion_get_activities_completion_status',     // activity-level completion progress (My Courses progress bar)
-            'core_completion_get_course_completion_status',         // course-level complete/not-complete status
-            'core_message_send_instant_messages',                   // KPI breach in-Moodle messages
+            // Core.
+            'core_webservice_get_site_info', // Site name, Moodle version, current user.
+            'core_course_get_courses', // Full course list.
+            'core_course_get_contents', // Course sections + modules (finds attendance instance IDs).
+            'core_enrol_get_enrolled_users', // Students & teachers per course.
+            'core_user_get_users', // User lookup by field.
+            'core_completion_get_activities_completion_status', // Activity-level completion progress (My Courses progress bar).
+            'core_completion_get_course_completion_status', // Course-level complete/not-complete status.
+            'core_message_send_instant_messages', // KPI breach in-Moodle messages.
 
-            // ── Grade / completion reports ───────────────────────────────
-            'gradereport_overview_get_course_grades',               // enrolled course discovery via grades
-            'report_completion_get_activity_completion_status',     // course-level completion
+            // Grade / completion reports.
+            'gradereport_overview_get_course_grades', // Enrolled course discovery via grades.
+            'report_completion_get_activity_completion_status', // Course-level completion.
 
-            // ── Attendance plugin (mod_attendance) ───────────────────────
-            'mod_attendance_get_sessions',                          // all sessions for an attendance instance
-            'mod_attendance_get_session',                           // single session detail + per-student marks
-            'mod_attendance_get_courses_with_today_sessions',       // today's attendance sessions
+            // Attendance plugin (mod_attendance).
+            'mod_attendance_get_sessions', // All sessions for an attendance instance.
+            'mod_attendance_get_session', // Single session detail + per-student marks.
+            'mod_attendance_get_courses_with_today_sessions', // Today's attendance sessions.
 
-            // ── Level Up XP plugin (block_xp) ────────────────────────────
+            // Level Up XP plugin (block_xp).
             // Called on all 4 instances for the leaderboard. Without this
             // entry in the service, every call fails silently and falls back
             // to a grade-approximated leaderboard instead of real XP data.
-            'block_xp_get_leaderboard',                             // site-wide XP leaderboard (courseid=0)
+            'block_xp_get_leaderboard', // Site-wide XP leaderboard (courseid=0).
 
-            // ── Custom functions (defined above in $functions) ────────────
-            'local_lmshomepage_get_plugin_info',                    // version verification (release string + version int)
-            'local_lmshomepage_get_active_user_count',              // non-suspended user count (replaces inaccurate proxy)
-            'local_lmshomepage_get_course_completion_counts',       // real completions from mdl_course_completions
-            'local_lmshomepage_get_monthly_active_user_count',      // distinct users active in last N days
-            'local_lmshomepage_get_slim_courses',                   // lightweight course list (replaces heavy core_course_get_courses)
-            'local_lmshomepage_get_completion_batch',               // at most 20 authorised students in one course
-            'local_lmshomepage_get_enrolled_students',              // bulk enrolment query (replaces N individual API calls)
-            'local_lmshomepage_get_user_courses',                   // bulk user courses with completion (replaces 1+2N per-learner calls)
+            // Custom functions (defined above in $functions).
+            'local_lmshomepage_get_plugin_info', // Version verification (release string + version int).
+            'local_lmshomepage_get_active_user_count', // Non-suspended user count (replaces inaccurate proxy).
+            'local_lmshomepage_get_course_completion_counts', // Real completions from mdl_course_completions.
+            'local_lmshomepage_get_monthly_active_user_count', // Distinct users active in last N days.
+            'local_lmshomepage_get_slim_courses', // Lightweight course list (replaces heavy core_course_get_courses).
+            'local_lmshomepage_get_completion_batch', // At most 20 authorised students in one course.
+            'local_lmshomepage_get_enrolled_students', // Bulk enrolment query (replaces N individual API calls).
+            'local_lmshomepage_get_user_courses', // Bulk user courses with completion (replaces 1+2N per-learner calls).
 
-            // ── VET Reporting functions ───────────────────────────────────
-            'local_lmshomepage_get_student_inactivity',             // students inactive N+ days with trainer name
-            'local_lmshomepage_get_completed_units',                // completed activities in date range
-            'local_lmshomepage_get_assessment_submissions',         // per-student assignment status (NYS/IP/Submitted/Graded)
-            'local_lmshomepage_get_cohort_matrix',                  // unit × student VET outcome grid
-            'local_lmshomepage_get_trainer_allocations',            // student-to-trainer mapping
-            'local_lmshomepage_log_commhub',                        // write CommHub communication record
-            'local_lmshomepage_get_commhub_activity',               // read plugin-owned CommHub log for a unique exact-email match
-            'local_lmshomepage_get_active_students_in_period',      // student activity within an explicit date range
-            'local_lmshomepage_get_commhub_messages',               // read native CommHub history; automation log is opt-in
-            'local_lmshomepage_get_trainers',                       // trainers with email + student count
-            'local_lmshomepage_get_admin_emails',                   // site admin email addresses
+            // VET Reporting functions.
+            'local_lmshomepage_get_student_inactivity', // Students inactive N+ days with trainer name.
+            'local_lmshomepage_get_completed_units', // Completed activities in date range.
+            'local_lmshomepage_get_assessment_submissions', // Per-student assignment status (NYS/IP/Submitted/Graded).
+            'local_lmshomepage_get_cohort_matrix', // Unit × student VET outcome grid.
+            'local_lmshomepage_get_trainer_allocations', // Student-to-trainer mapping.
+            'local_lmshomepage_log_commhub', // Write CommHub communication record.
+            'local_lmshomepage_get_commhub_activity', // Read plugin-owned CommHub log for a unique exact-email match.
+            'local_lmshomepage_get_active_students_in_period', // Student activity within an explicit date range.
+            'local_lmshomepage_get_commhub_messages', // Read native CommHub history; automation log is opt-in.
+            'local_lmshomepage_get_trainers', // Trainers with email + student count.
+            'local_lmshomepage_get_admin_emails', // Site admin email addresses.
 
-            // ── Cohort helpers ────────────────────────────────────────────
-            'core_cohort_get_cohorts',                              // cohort selector dropdowns
-            'core_cohort_get_cohort_members',                       // cohort member lists
+            // Cohort helpers.
+            'core_cohort_get_cohorts', // Cohort selector dropdowns.
+            'core_cohort_get_cohort_members', // Cohort member lists.
 
-            // ── Group helpers (for GD-1 to GD-9 cohort filtering) ────────────
-            'core_group_get_course_groups',                         // list all groups in a course
-            'core_group_get_group_members',                         // members of a specific group
+            // Group helpers (for GD-1 to GD-9 cohort filtering).
+            'core_group_get_course_groups', // List all groups in a course.
+            'core_group_get_group_members', // Members of a specific group.
 
-            // ── VET Report functions (grade + attendance) ─────────────────────
-            'local_lmshomepage_get_vet_grade_report',               // per-student grade with C/NYC/RPL/CT status
-            'local_lmshomepage_get_attendance_report',              // per-student attendance (attended/missed/%, at-risk)
+            // VET Report functions (grade + attendance).
+            'local_lmshomepage_get_vet_grade_report', // Per-student grade with C/NYC/RPL/CT status.
+            'local_lmshomepage_get_attendance_report', // Per-student attendance (attended/missed/%, at-risk).
 
-            // ── Assignment functions (Signature at-risk + submissions) ─────────
-            'mod_assign_get_assignments',                           // assignment list per course (Signature)
-            'mod_assign_get_submissions',                           // per-student submission status (Signature)
+            // Assignment functions (Signature at-risk + submissions).
+            'mod_assign_get_assignments', // Assignment list per course (Signature).
+            'mod_assign_get_submissions', // Per-student submission status (Signature).
 
-            // ── Course categories (ITLC catalogue grouping) ───────────────────
-            'core_course_get_categories',                           // course category tree (visible only)
-            'local_lmshomepage_get_all_categories',                 // all categories including hidden (ITLC)
-            'local_lmshomepage_get_completion_report',              // per-student activity + course completion with initial dates (ITLC)
-            'local_lmshomepage_get_activity_views',                 // per-student completion + standard-log view dates
+            // Course categories (ITLC catalogue grouping).
+            'core_course_get_categories', // Course category tree (visible only).
+            'local_lmshomepage_get_all_categories', // All categories including hidden (ITLC).
+            'local_lmshomepage_get_completion_report', // Per-student activity + course completion with initial dates (ITLC).
+            'local_lmshomepage_get_activity_views', // Per-student completion + standard-log view dates.
 
-            // ── Dashboard Data Review (12 Aug 2026) — split KPIs ──────────────
-            'local_lmshomepage_get_competencies_this_month',        // genuine competencies from approved marking sheets
-            'local_lmshomepage_get_rpls_this_month',                // Training Plan RPL outcomes
-            'local_lmshomepage_get_enrolled_this_month',            // one row per student, cohort-assignment-keyed
+            // Dashboard Data Review (12 Aug 2026) — split KPIs.
+            'local_lmshomepage_get_competencies_this_month', // Genuine competencies from approved marking sheets.
+            'local_lmshomepage_get_rpls_this_month', // Training Plan RPL outcomes.
+            'local_lmshomepage_get_enrolled_this_month', // One row per student, cohort-assignment-keyed.
         ],
         'requiredcapability' => '',
         'restrictedusers'    => 0,

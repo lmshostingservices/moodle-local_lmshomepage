@@ -2,17 +2,17 @@
 // This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
-// You can redistribute it and/or modify it under the terms of the GNU General Public License
-// As published by the Free Software Foundation, either version 3 of the License, or any later version.
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
 // Moodle is distributed in the hope that it will be useful,
-// However, it is WITHOUT ANY WARRANTY, including implied warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
 // You should have received a copy of the GNU General Public License along with Moodle.
-// If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * External function: local_lmshomepage_get_cohort_matrix
@@ -54,7 +54,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_cohort_matrix.
+ */
 class get_cohort_matrix extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_cohort_matrix.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'cohort_id' => new \external_value(
@@ -71,32 +79,39 @@ class get_cohort_matrix extends \external_api {
         ]);
     }
 
-    public static function execute(int $cohort_id, int $course_id = 0): array {
+    /**
+     * Runs local_lmshomepage_get_cohort_matrix.
+     *
+     * @param int $cohortid Cohort ID to build matrix for (required — pass 0 to get all cohorts).
+     * @param int $courseid Filter to a single course ID. 0 = all courses this cohort is enrolled in.
+     * @return array
+     */
+    public static function execute(int $cohortid, int $courseid = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'cohort_id' => $cohort_id,
-            'course_id' => $course_id,
+            'cohort_id' => $cohortid,
+            'course_id' => $courseid,
         ]);
 
-        // (No :now_ts needed since the enrolment presence check is no longer
-        // Filtered by active status — see the LEFT JOIN enrol_check below.)
+        // No :now_ts is needed since the enrolment presence check is no longer
+        // filtered by active status (see the LEFT JOIN enrol_check below).
         $params = [];
 
-        $cohortWhere = '';
-        if ($cohort_id > 0) {
-            $params['cohort_id'] = $cohort_id;
-            $cohortWhere = 'AND cm_mem.cohortid = :cohort_id';
+        $cohortwhere = '';
+        if ($cohortid > 0) {
+            $params['cohort_id'] = $cohortid;
+            $cohortwhere = 'AND cm_mem.cohortid = :cohort_id';
         }
 
-        $courseWhere = '';
-        if ($course_id > 0) {
-            $params['course_id'] = $course_id;
-            $courseWhere = 'AND c.id = :course_id';
+        $coursewhere = '';
+        if ($courseid > 0) {
+            $params['course_id'] = $courseid;
+            $coursewhere = 'AND c.id = :course_id';
         }
 
-        // ── Training plan table guard ─────────────────────────────────────────
+        // Training plan table guard.
         // Block_trainingplan_userseq is a custom block not present on all sites.
         // If the table does not exist, substitute literal 0s so the query runs
         // Safely on Signature, TDT, AIOP etc. without SQL errors.
@@ -110,7 +125,7 @@ class get_cohort_matrix extends \external_api {
         // That store either variant are handled correctly.
         $dbman = $DB->get_manager();
         if ($dbman->table_exists('block_trainingplan_userseq')) {
-            $tpSelectSql = "
+            $tpselectsql = "
                 COALESCE(tp.tp_total, 0)                                 AS tp_total,
                 COALESCE(tp.tp_rpl,   0)                                 AS tp_rpl,
                 COALESCE(tp.tp_ct,    0)                                 AS tp_ct,
@@ -119,7 +134,7 @@ class get_cohort_matrix extends \external_api {
             // Include cohortid in GROUP BY so a student enrolled under two cohorts
             // Never bleeds cohort A's outcome into cohort B's matrix.
             // Always join on tp.cohortid = coh.id (coh is always present in the outer query).
-            $tpJoinSql = "
+            $tpjoinsql = "
                 LEFT JOIN (
                     SELECT   userid, cohortid, courseid,
                              COUNT(*)                                                               AS tp_total,
@@ -131,16 +146,16 @@ class get_cohort_matrix extends \external_api {
                     GROUP BY userid, cohortid, courseid
                 ) tp ON tp.userid = u.id AND tp.courseid = c.id AND tp.cohortid = coh.id";
         } else {
-            $tpSelectSql = "0 AS tp_total, 0 AS tp_rpl, 0 AS tp_ct, 0 AS tp_na, 0 AS tp_done";
-            $tpJoinSql   = '';
+            $tpselectsql = "0 AS tp_total, 0 AS tp_rpl, 0 AS tp_ct, 0 AS tp_na, 0 AS tp_done";
+            $tpjoinsql   = '';
         }
         // Use the approved competency date as the completion signal where the
         // Marking-sheet plugin is installed, matching Completed Units and the
         // Competencies dashboard/report source. Native course completion remains
         // The fallback for units without an approved marking sheet.
         if ($dbman->table_exists('local_finalmarkingsheet')) {
-            $fmsSelectSql = 'COALESCE(fms.fms_date, 0) AS fms_completed_date';
-            $fmsJoinSql = "
+            $fmsselectsql = 'COALESCE(fms.fms_date, 0) AS fms_completed_date';
+            $fmsjoinsql = "
                 LEFT JOIN (
                     SELECT userid, courseid, MAX(deemedcompetentdate) AS fms_date
                     FROM {local_finalmarkingsheet}
@@ -148,11 +163,11 @@ class get_cohort_matrix extends \external_api {
                     GROUP BY userid, courseid
                 ) fms ON fms.userid = u.id AND fms.courseid = c.id";
         } else {
-            $fmsSelectSql = '0 AS fms_completed_date';
-            $fmsJoinSql = '';
+            $fmsselectsql = '0 AS fms_completed_date';
+            $fmsjoinsql = '';
         }
 
-        // ── Main query: one row per student per enrolled course ───────────────
+        // Main query: one row per student per enrolled course.
         // Uses an enrolment deduplication subquery so students with multiple
         // Active enrolments in the same course produce exactly one row.
         //
@@ -162,15 +177,15 @@ class get_cohort_matrix extends \external_api {
         // To match — this is more correct for typical single-row plans and
         // Prevents outcomes disappearing when a plan has mixed entries.
 
-        // ── DB-portable string concatenation helpers ──────────────────────────
-        $sql_recid    = $DB->sql_concat('u.id', "'_'", 'c.id');
-        $sql_fullname = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        // DB-portable string concatenation helpers.
+        $sqlrecid    = $DB->sql_concat('u.id', "'_'", 'c.id');
+        $sqlfullname = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
 
         $sql = "
             SELECT
-                {$sql_recid}                                             AS recid,
+                {$sqlrecid}                                             AS recid,
                 u.id                                                      AS userid,
-                {$sql_fullname}                                          AS fullname,
+                {$sqlfullname}                                          AS fullname,
                 COALESCE(coh.name, '')                                   AS cohort_name,
                 c.id                                                      AS courseid,
                 c.shortname                                               AS course_shortname,
@@ -178,7 +193,7 @@ class get_cohort_matrix extends \external_api {
                 c.shortname                                               AS unit_code,
                 COALESCE(NULLIF(c.fullname, ''), c.shortname)            AS unit_name,
                 COALESCE(cc.timecompleted, 0)                            AS timecompleted,
-                 $fmsSelectSql,
+                 $fmsselectsql,
                 (
                     SELECT COUNT(*)
                     FROM   {course_modules_completion} cmc2
@@ -194,9 +209,9 @@ class get_cohort_matrix extends \external_api {
                     FROM   {course_modules}
                     WHERE  course = c.id AND completion > 0
                 )                                                         AS items_total,
-                $tpSelectSql
+                $tpselectsql
             FROM {cohort_members} cm_mem
-            JOIN {cohort} coh ON coh.id = cm_mem.cohortid $cohortWhere
+            JOIN {cohort} coh ON coh.id = cm_mem.cohortid $cohortwhere
             JOIN {user}   u   ON u.id = cm_mem.userid
                              AND u.deleted = 0 AND u.suspended = 0
                              AND u.id != 1 AND u.username != 'guest'
@@ -204,7 +219,7 @@ class get_cohort_matrix extends \external_api {
                               AND en_cs.customint1 = coh.id
             JOIN {course} c     ON c.id = en_cs.courseid
                               AND c.id != 1 AND c.visible = 1
-                              $courseWhere
+                              $coursewhere
             -- Enrolment presence check. This is a LEFT JOIN (not INNER) so that
             -- students who hold a training-plan outcome but no ACTIVE enrolment are
             -- still shown. RPL / Credit-Transfer / NA units are recognised WITHOUT the
@@ -221,8 +236,8 @@ class get_cohort_matrix extends \external_api {
             ) enrol_check ON enrol_check.userid = u.id
                          AND enrol_check.courseid = c.id
             LEFT JOIN {course_completions} cc ON cc.userid = u.id AND cc.course = c.id
-             $fmsJoinSql
-            $tpJoinSql
+             $fmsjoinsql
+            $tpjoinsql
             ORDER BY coh.name, u.lastname, u.firstname, c.shortname
         ";
 
@@ -237,24 +252,28 @@ class get_cohort_matrix extends \external_api {
             // Priority: RPL → CT → NA → C → IP → NYS
             // ANY matching training-plan row triggers the outcome
             // (tp_rpl > 0 means at least one RPL entry for this student-course).
-            $tpTotal = (int)$row->tp_total;
-            $tpRpl   = (int)$row->tp_rpl;
-            $tpCt    = (int)$row->tp_ct;
-            $tpNa    = (int)$row->tp_na;
-            $tpDone  = (int)$row->tp_done;
+            $tptotal = (int)$row->tp_total;
+            $tprpl   = (int)$row->tp_rpl;
+            $tpct    = (int)$row->tp_ct;
+            $tpna    = (int)$row->tp_na;
+            $tpdone  = (int)$row->tp_done;
 
-            if ($tpRpl > 0) {
-                $outcomeCode = 'RPL';
-            } elseif ($tpCt > 0) {
-                $outcomeCode = 'CT';
-            } elseif ($tpNa > 0) {
-                $outcomeCode = 'NA';
-            } elseif ((int)$row->fms_completed_date > 0 || (int)$row->timecompleted > 0 || ($tpTotal > 0 && $tpDone === $tpTotal)) {
-                $outcomeCode = 'C';
-            } elseif ((int)$row->items_complete > 0 || $tpDone > 0) {
-                $outcomeCode = 'IP';
+            if ($tprpl > 0) {
+                $outcomecode = 'RPL';
+            } else if ($tpct > 0) {
+                $outcomecode = 'CT';
+            } else if ($tpna > 0) {
+                $outcomecode = 'NA';
+            } else if (
+                (int)$row->fms_completed_date > 0
+                || (int)$row->timecompleted > 0
+                || ($tptotal > 0 && $tpdone === $tptotal)
+            ) {
+                $outcomecode = 'C';
+            } else if ((int)$row->items_complete > 0 || $tpdone > 0) {
+                $outcomecode = 'IP';
             } else {
-                $outcomeCode = 'NYS';
+                $outcomecode = 'NYS';
             }
 
             $result[] = [
@@ -266,7 +285,7 @@ class get_cohort_matrix extends \external_api {
                 'cm_id'            => (int)    $row->cm_id,
                 'unit_code'        => (string) $row->unit_code,
                 'unit_name'        => (string) $row->unit_name,
-                'outcome_code'     => $outcomeCode,
+                'outcome_code'     => $outcomecode,
                 'items_complete'   => (int)    $row->items_complete,
                 'items_total'      => (int)    $row->items_total,
             ];
@@ -276,20 +295,31 @@ class get_cohort_matrix extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_cohort_matrix.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'userid'           => new \external_value(PARAM_INT,  'Student user ID'),
+                'userid'           => new \external_value(PARAM_INT, 'Student user ID'),
                 'fullname'         => new \external_value(PARAM_TEXT, 'Student full name'),
                 'cohort_name'      => new \external_value(PARAM_TEXT, 'Cohort name'),
-                'courseid'         => new \external_value(PARAM_INT,  'Course ID (= VET unit)'),
+                'courseid'         => new \external_value(PARAM_INT, 'Course ID (= VET unit)'),
                 'course_shortname' => new \external_value(PARAM_TEXT, 'Course short name (VET unit code)'),
-                'cm_id'            => new \external_value(PARAM_INT,  'Course ID (used as unique cell key in matrix)'),
+                'cm_id'            => new \external_value(PARAM_INT, 'Course ID (used as unique cell key in matrix)'),
                 'unit_code'        => new \external_value(PARAM_TEXT, 'VET unit code (= course shortname)'),
-                'unit_name'        => new \external_value(PARAM_TEXT, 'Full VET unit name (course fullname, falls back to shortname)'),
+                'unit_name' => new \external_value(
+                    PARAM_TEXT,
+                    'Full VET unit name (course fullname, falls back to shortname)',
+                ),
                 'outcome_code'     => new \external_value(PARAM_TEXT, 'VET outcome: C, IP, NYS, RPL, CT, or NA'),
-                'items_complete'   => new \external_value(PARAM_INT,  'Number of completion-tracked activities completed in this course'),
-                'items_total'      => new \external_value(PARAM_INT,  'Total completion-tracked activities in this course'),
+                'items_complete' => new \external_value(
+                    PARAM_INT,
+                    'Number of completion-tracked activities completed in this course',
+                ),
+                'items_total'      => new \external_value(PARAM_INT, 'Total completion-tracked activities in this course'),
             ])
         );
     }

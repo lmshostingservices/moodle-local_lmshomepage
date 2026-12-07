@@ -80,7 +80,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_user_courses.
+ */
 class get_user_courses extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_user_courses.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'userid' => new \external_value(
@@ -105,13 +113,13 @@ class get_user_courses extends \external_api {
             'userid' => $userid,
         ]);
 
-        // ── 1. Enrolments — ALL records (active, suspended, expired) ────────
+        // 1. Enrolments — ALL records (active, suspended, expired).
         // Include every course the student has ever been enrolled in.
         // This is intentional: ITLC's "Credit Deemed" (-CD) workflow suspends
         // the enrolment after credit is granted but never writes a
         // course_completions record, so a status=0 filter would silently drop
         // those units from the student's dashboard.
-        $enrolledCourses = $DB->get_records_sql("
+        $enrolledcourses = $DB->get_records_sql("
             SELECT DISTINCT e.courseid,
                             c.fullname,
                             c.visible
@@ -121,34 +129,34 @@ class get_user_courses extends \external_api {
              WHERE ue.userid = :uid
         ", ['uid' => $userid]);
 
-        if (empty($enrolledCourses)) {
+        if (empty($enrolledcourses)) {
             return [];
         }
 
-        $courseids = array_keys($enrolledCourses);
+        $courseids = array_keys($enrolledcourses);
         [$insql, $inparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cid');
 
-        // ── 2. Course-level completions ───────────────────────────────────────
+        // 2. Course-level completions.
         // A row in mdl_course_completions with timecompleted != NULL means the
         // student has met all course-completion criteria.
-        $completedSet = [];
-        $completionRows = $DB->get_records_sql("
+        $completedset = [];
+        $completionrows = $DB->get_records_sql("
             SELECT course
               FROM {course_completions}
              WHERE userid = :uid
                AND timecompleted IS NOT NULL
                AND course $insql
         ", array_merge(['uid' => $userid], $inparams));
-        foreach ($completionRows as $row) {
-            $completedSet[(int)$row->course] = true;
+        foreach ($completionrows as $row) {
+            $completedset[(int)$row->course] = true;
         }
 
-        // ── 3. Activity completion progress per course ────────────────────────
+        // 3. Activity completion progress per course.
         // Counts tracked activities (cm.completion > 0 = manual or automatic)
         // and done ones (completionstate >= 1 = complete / complete+pass / complete+fail).
         // The LEFT JOIN means unstarted activities return NULL → coalesced to 0.
-        $activityPctMap = [];
-        $actRows = $DB->get_records_sql("
+        $activitypctmap = [];
+        $actrows = $DB->get_records_sql("
             SELECT   cm.course                                                           AS courseid,
                      COUNT(*)                                                            AS total_tracked,
                      SUM(CASE WHEN COALESCE(cmc.completionstate, 0) >= 1 THEN 1 ELSE 0 END) AS done
@@ -160,39 +168,44 @@ class get_user_courses extends \external_api {
                AND cm.course $insql
              GROUP BY cm.course
         ", array_merge(['uid' => $userid], $inparams));
-        foreach ($actRows as $row) {
+        foreach ($actrows as $row) {
             $total = (int)$row->total_tracked;
             if ($total > 0) {
-                $activityPctMap[(int)$row->courseid] =
+                $activitypctmap[(int)$row->courseid] =
                     (int)round(((int)$row->done / $total) * 100);
             }
         }
 
-        // ── Merge and return ──────────────────────────────────────────────────
+        // Merge and return.
         $result = [];
-        foreach ($enrolledCourses as $courseid => $course) {
+        foreach ($enrolledcourses as $courseid => $course) {
             $cid = (int)$courseid;
             $result[] = [
                 'courseid'     => $cid,
                 'fullname'     => (string)$course->fullname,
                 'visible'      => (int)$course->visible,
-                'is_complete'  => isset($completedSet[$cid]) ? 1 : 0,
-                // -1 = no completion tracking on this course; portal treats as 0 %
-                'activity_pct' => isset($activityPctMap[$cid]) ? $activityPctMap[$cid] : -1,
+                'is_complete'  => isset($completedset[$cid]) ? 1 : 0,
+                // A value of -1 = no completion tracking on this course; portal treats as 0 %.
+                'activity_pct' => isset($activitypctmap[$cid]) ? $activitypctmap[$cid] : -1,
             ];
         }
 
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_user_courses.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'courseid'     => new \external_value(PARAM_INT,  'Course ID'),
+                'courseid'     => new \external_value(PARAM_INT, 'Course ID'),
                 'fullname'     => new \external_value(PARAM_TEXT, 'Course full name'),
-                'visible'      => new \external_value(PARAM_INT,  '1 = visible to students, 0 = hidden/archived'),
-                'is_complete'  => new \external_value(PARAM_INT,  '1 = course-level completion recorded, 0 = not yet complete'),
-                'activity_pct' => new \external_value(PARAM_INT,  'Activity completion % (0–100), or -1 if no completion tracking'),
+                'visible'      => new \external_value(PARAM_INT, '1 = visible to students, 0 = hidden/archived'),
+                'is_complete'  => new \external_value(PARAM_INT, '1 = course-level completion recorded, 0 = not yet complete'),
+                'activity_pct' => new \external_value(PARAM_INT, 'Activity completion % (0–100), or -1 if no completion tracking'),
             ])
         );
     }

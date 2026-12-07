@@ -1,3 +1,10 @@
+Version 2.11.74  (2026-12-07)
+------------------------------
+Code-quality release: passes Moodle's plugin checks (coding style, documentation
+comments, stylesheet). No changes to features or settings. FIXED: on the
+Attendance Notification Log, the date range buttons, column sorting and page
+numbers now work (they used to keep the current setting).
+
 Version 2.11.72  (2026-10-02)
 ------------------------------
 FIXED: Replaced the log-only CommHub reader with read-only history from native

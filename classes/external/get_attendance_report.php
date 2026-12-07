@@ -2,17 +2,17 @@
 // This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
-// You can redistribute it and/or modify it under the terms of the GNU General Public License
-// As published by the Free Software Foundation, either version 3 of the License, or any later version.
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
 // Moodle is distributed in the hope that it will be useful,
-// However, it is WITHOUT ANY WARRANTY, including implied warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
 // You should have received a copy of the GNU General Public License along with Moodle.
-// If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * External function: local_lmshomepage_get_attendance_report
@@ -52,119 +52,149 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_attendance_report.
+ */
 class get_attendance_report extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_attendance_report.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
-            'course_id'      => new \external_value(PARAM_INT, 'Filter to a course. 0 = all.',       VALUE_DEFAULT, 0),
-            'student_userid' => new \external_value(PARAM_INT, 'Filter to a student. 0 = all.',      VALUE_DEFAULT, 0),
+            'course_id'      => new \external_value(PARAM_INT, 'Filter to a course. 0 = all.', VALUE_DEFAULT, 0),
+            'student_userid' => new \external_value(PARAM_INT, 'Filter to a student. 0 = all.', VALUE_DEFAULT, 0),
             'group_id'       => new \external_value(PARAM_INT, 'Filter to a Moodle group. 0 = all.', VALUE_DEFAULT, 0),
-            'cohort_id'      => new \external_value(PARAM_INT, 'Filter to a cohort. 0 = all.',       VALUE_DEFAULT, 0),
-            'trainer_userid' => new \external_value(PARAM_INT, 'Filter to a trainer. 0 = all.',      VALUE_DEFAULT, 0),
-            'from_date'      => new \external_value(PARAM_INT, 'Session date lower bound (unix ts). 0 = no bound.', VALUE_DEFAULT, 0),
-            'to_date'        => new \external_value(PARAM_INT, 'Session date upper bound (unix ts). 0 = no bound.', VALUE_DEFAULT, 0),
+            'cohort_id'      => new \external_value(PARAM_INT, 'Filter to a cohort. 0 = all.', VALUE_DEFAULT, 0),
+            'trainer_userid' => new \external_value(PARAM_INT, 'Filter to a trainer. 0 = all.', VALUE_DEFAULT, 0),
+            'from_date' => new \external_value(
+                PARAM_INT,
+                'Session date lower bound (unix ts). 0 = no bound.',
+                VALUE_DEFAULT,
+                0,
+            ),
+            'to_date' => new \external_value(
+                PARAM_INT,
+                'Session date upper bound (unix ts). 0 = no bound.',
+                VALUE_DEFAULT,
+                0,
+            ),
         ]);
     }
 
+    /**
+     * Runs local_lmshomepage_get_attendance_report.
+     *
+     * @param int $courseid Filter to a course. 0 = all.
+     * @param int $studentuserid Filter to a student. 0 = all.
+     * @param int $groupid Filter to a Moodle group. 0 = all.
+     * @param int $cohortid Filter to a cohort. 0 = all.
+     * @param int $traineruserid Filter to a trainer. 0 = all.
+     * @param int $fromdate Session date lower bound (unix ts). 0 = no bound.
+     * @param int $todate Session date upper bound (unix ts). 0 = no bound.
+     * @return array
+     */
     public static function execute(
-        int $course_id      = 0,
-        int $student_userid = 0,
-        int $group_id       = 0,
-        int $cohort_id      = 0,
-        int $trainer_userid = 0,
-        int $from_date      = 0,
-        int $to_date        = 0
+        int $courseid = 0,
+        int $studentuserid = 0,
+        int $groupid = 0,
+        int $cohortid = 0,
+        int $traineruserid = 0,
+        int $fromdate = 0,
+        int $todate = 0
     ): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'course_id'      => $course_id,
-            'student_userid' => $student_userid,
-            'group_id'       => $group_id,
-            'cohort_id'      => $cohort_id,
-            'trainer_userid' => $trainer_userid,
-            'from_date'      => $from_date,
-            'to_date'        => $to_date,
+            'course_id'      => $courseid,
+            'student_userid' => $studentuserid,
+            'group_id'       => $groupid,
+            'cohort_id'      => $cohortid,
+            'trainer_userid' => $traineruserid,
+            'from_date'      => $fromdate,
+            'to_date'        => $todate,
         ]);
 
         // Bail early if mod_attendance not installed.
-        $attendModId = $DB->get_field('modules', 'id', ['name' => 'attendance']);
-        if (!$attendModId) {
+        $attendmodid = $DB->get_field('modules', 'id', ['name' => 'attendance']);
+        if (!$attendmodid) {
             return [];
         }
 
         $now    = time();
         $params = [
             'now1'        => $now,
-            'now2'        => $now,   // Used to exclude future sessions from totals
-            'attend_mod'  => (int) $attendModId,
+            'now2'        => $now, // Used to exclude future sessions from totals.
+            'attend_mod'  => (int) $attendmodid,
         ];
 
-        // ── Optional filters ──────────────────────────────────────────────────
-        $where_course  = '';
-        $where_student = '';
-        $where_trainer = '';
-        $where_from    = '';
-        $where_to      = '';
-        $join_group    = '';
-        $join_cohort   = '';
-        $t_map_filter  = '';
+        // Optional filters.
+        $wherecourse  = '';
+        $wherestudent = '';
+        $wheretrainer = '';
+        $wherefrom    = '';
+        $whereto      = '';
+        $joingroup    = '';
+        $joincohort   = '';
+        $tmapfilter  = '';
 
-        if ($course_id > 0) {
-            $params['course_id'] = $course_id;
-            $where_course = 'AND c.id = :course_id';
+        if ($courseid > 0) {
+            $params['course_id'] = $courseid;
+            $wherecourse = 'AND c.id = :course_id';
         }
-        if ($student_userid > 0) {
-            $params['student_userid'] = $student_userid;
-            $where_student = 'AND u.id = :student_userid';
+        if ($studentuserid > 0) {
+            $params['student_userid'] = $studentuserid;
+            $wherestudent = 'AND u.id = :student_userid';
         }
-        if ($group_id > 0) {
-            $params['group_id'] = $group_id;
-            $join_group = 'JOIN {groups_members} gm_flt ON gm_flt.userid = u.id AND gm_flt.groupid = :group_id';
+        if ($groupid > 0) {
+            $params['group_id'] = $groupid;
+            $joingroup = 'JOIN {groups_members} gm_flt ON gm_flt.userid = u.id AND gm_flt.groupid = :group_id';
         }
-        if ($cohort_id > 0) {
-            $params['cohort_id'] = $cohort_id;
-            $join_cohort = 'JOIN {cohort_members} cm_flt ON cm_flt.userid = u.id AND cm_flt.cohortid = :cohort_id';
+        if ($cohortid > 0) {
+            $params['cohort_id'] = $cohortid;
+            $joincohort = 'JOIN {cohort_members} cm_flt ON cm_flt.userid = u.id AND cm_flt.cohortid = :cohort_id';
         }
-        if ($trainer_userid > 0) {
-            $params['trainer_userid'] = $trainer_userid;
+        if ($traineruserid > 0) {
+            $params['trainer_userid'] = $traineruserid;
             // Filter inside t_map so only this trainer's contextids are returned.
-            $t_map_filter  = 'AND u_t.id = :trainer_userid';
-            $where_trainer = 'AND t_map.trainer_id IS NOT NULL';
+            $tmapfilter  = 'AND u_t.id = :trainer_userid';
+            $wheretrainer = 'AND t_map.trainer_id IS NOT NULL';
         }
-        if ($from_date > 0) {
-            $params['from_date'] = $from_date;
-            $where_from = 'AND sess.sessdate >= :from_date';
+        if ($fromdate > 0) {
+            $params['from_date'] = $fromdate;
+            $wherefrom = 'AND sess.sessdate >= :from_date';
         }
-        if ($to_date > 0) {
-            $params['to_date'] = $to_date;
-            $where_to = 'AND sess.sessdate <= :to_date';
+        if ($todate > 0) {
+            $params['to_date'] = $todate;
+            $whereto = 'AND sess.sessdate <= :to_date';
         }
 
-        // ── Trainer exclusion guard ────────────────────────────────────────────
+        // Trainer exclusion guard.
         // Exclude system/test accounts from trainer lookup:
-        //   - lastaccess = 0  → never logged in (test/placeholder accounts)
-        //   - firstname LIKE 'test%' → named "Test Teacher" etc.
-        //   - username IN ('admin','guest') → system accounts
-        $trainer_exclusion = "AND u_t.lastaccess > 0
+        // - lastaccess = 0  → never logged in (test/placeholder accounts)
+        // - firstname LIKE 'test%' → named "Test Teacher" etc.
+        // - username IN ('admin','guest') → system accounts.
+        $trainerexclusion = "AND u_t.lastaccess > 0
                               AND LOWER(u_t.firstname) NOT LIKE 'test%'
                               AND u_t.username NOT IN ('admin', 'guest')";
 
-        // ── Step 1: fetch all sessions with per-student marks ─────────────────
+        // Step 1: fetch all sessions with per-student marks.
         // Groups and cohorts are resolved via deterministic subqueries to avoid
         // Cartesian-product row duplication (a student in N groups × M cohorts
         // Would otherwise produce N×M rows per session, inflating all counters).
 
-        // ── DB-portable string concatenation helpers ──────────────────────────
-        $sql_recid        = $DB->sql_concat('u.id', "'_'", 'attn.id', "'_'", 'sess.id');
-        $sql_fullname     = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
-        $sql_trainer_name = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
+        // DB-portable string concatenation helpers.
+        $sqlrecid        = $DB->sql_concat('u.id', "'_'", 'attn.id', "'_'", 'sess.id');
+        $sqlfullname     = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        $sqltrainername = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
 
         $sql = "
             SELECT
-                {$sql_recid}                                                 AS recid,
+                {$sqlrecid}                                                 AS recid,
                 u.id                                                         AS userid,
-                {$sql_fullname}                                              AS fullname,
+                {$sqlfullname}                                              AS fullname,
                 COALESCE(u.username, '')                                     AS username,
                 COALESCE(u.idnumber, '')                            AS student_idnumber,
                 c.id                                                 AS courseid,
@@ -181,7 +211,7 @@ class get_attendance_report extends \external_api {
                 COALESCE(coh_sub.cohort_name, '')                   AS cohort_name,
                 COALESCE(ats.acronym, '')                           AS mark_acronym,
                 COALESCE(trainer.id, 0)                             AS trainer_id,
-                COALESCE({$sql_trainer_name}, '')                   AS trainer_name,
+                COALESCE({$sqltrainername}, '')                   AS trainer_name,
                 COALESCE(trainer.email, '')                         AS trainer_email
             FROM   {attendance}         attn
             JOIN   {course_modules}      cm   ON cm.instance = attn.id AND cm.module = :attend_mod
@@ -223,19 +253,19 @@ class get_attendance_report extends \external_api {
                                      AND ro_t.shortname IN ('editingteacher','teacher','trainer')
                 JOIN     {user}   u_t ON u_t.id = ra_t.userid
                                      AND u_t.deleted = 0 AND u_t.suspended = 0
-                                     $trainer_exclusion
-                $t_map_filter
+                                     $trainerexclusion
+                $tmapfilter
                 GROUP BY ra_t.contextid
             ) t_map ON t_map.contextid = ctx.id
             LEFT JOIN {user} trainer ON trainer.id = t_map.trainer_id
-            $join_group
-            $join_cohort
+            $joingroup
+            $joincohort
             WHERE 1=1
-              $where_course
-              $where_student
-              $where_trainer
-              $where_from
-              $where_to
+              $wherecourse
+              $wherestudent
+              $wheretrainer
+              $wherefrom
+              $whereto
               -- Only include sessions that apply to this student's groups (or to all groups)
               AND (sess.groupid = 0 OR EXISTS (
                   SELECT 1 FROM {groups_members} gm_sess
@@ -246,15 +276,15 @@ class get_attendance_report extends \external_api {
 
         $rows = $DB->get_records_sql($sql, $params);
 
-        // ── Step 2: aggregate per student × attendance instance ──────────────
+        // Step 2: aggregate per student × attendance instance.
         // Track which (userid, attendance_id) session IDs have already been
         // Counted to prevent any remaining duplicate rows from inflating counters.
         $agg          = [];
-        $seen_sessions = [];
+        $seensessions = [];
 
         foreach ($rows as $row) {
             $key    = "{$row->userid}_{$row->attendance_id}";
-            $sessId = (int) $row->session_id;
+            $sessid = (int) $row->session_id;
 
             if (!isset($agg[$key])) {
                 $agg[$key] = [
@@ -279,14 +309,14 @@ class get_attendance_report extends \external_api {
                     'attended_sessions' => 0,
                     'missed_sessions'   => 0,
                 ];
-                $seen_sessions[$key] = [];
+                $seensessions[$key] = [];
             }
 
             // Skip duplicate session rows (safety net for any remaining JOIN fan-out).
-            if (in_array($sessId, $seen_sessions[$key], true)) {
+            if (in_array($sessid, $seensessions[$key], true)) {
                 continue;
             }
-            $seen_sessions[$key][] = $sessId;
+            $seensessions[$key][] = $sessid;
 
             $agg[$key]['total_sessions']++;
 
@@ -298,9 +328,9 @@ class get_attendance_report extends \external_api {
                 // Mark exists is not yet "held" from the reporting perspective.
                 $agg[$key]['sessions_marked']++;
                 if (in_array($acronym, ['P', 'L', 'E'])) {
-                    // Present, Late, Excused → attended
+                    // Present, Late, Excused → attended.
                     $agg[$key]['attended_sessions']++;
-                } elseif ($acronym === 'A') {
+                } else if ($acronym === 'A') {
                     $agg[$key]['missed_sessions']++;
                 }
                 // Any other custom acronym (AU, AE, UA, MED, etc.) increments
@@ -309,7 +339,7 @@ class get_attendance_report extends \external_api {
             }
         }
 
-        // ── Step 3: compute percentages and at-risk flag ──────────────────────
+        // Step 3: compute percentages and at-risk flag.
         // Denominator: sessions_marked (sessions where any mark was recorded).
         // Past sessions with no mark are NOT counted — a student who attended
         // Every marked session should show 100% even while unmarked sessions
@@ -322,42 +352,53 @@ class get_attendance_report extends \external_api {
             $marked   = $entry['sessions_marked'];
             $attended = $entry['attended_sessions'];
             $pct      = $marked > 0 ? round(($attended / $marked) * 100, 1) : 0.0;
-            $atRisk   = ($marked >= 3 && $pct < 80) ? 1 : 0;
+            $atrisk   = ($marked >= 3 && $pct < 80) ? 1 : 0;
 
             $result[] = array_merge($entry, [
                 'attendance_pct' => $pct,
-                'at_risk'        => $atRisk,
+                'at_risk'        => $atrisk,
             ]);
         }
 
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_attendance_report.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'userid'            => new \external_value(PARAM_INT,   'Student user ID'),
-                'fullname'          => new \external_value(PARAM_TEXT,  'Student full name'),
-                'username'          => new \external_value(PARAM_TEXT,  'Student Moodle username'),
-                'student_idnumber'  => new \external_value(PARAM_TEXT,  'Student ID number'),
-                'courseid'          => new \external_value(PARAM_INT,   'Course ID'),
-                'course_name'       => new \external_value(PARAM_TEXT,  'Course full name'),
-                'course_code'       => new \external_value(PARAM_TEXT,  'Course short name / code'),
-                'course_startdate'  => new \external_value(PARAM_INT,   'Course start date (unix timestamp)'),
-                'course_enddate'    => new \external_value(PARAM_INT,   'Course end date (unix timestamp; 0 = no end)'),
-                'attendance_id'     => new \external_value(PARAM_INT,   'Attendance activity ID'),
-                'attendance_name'   => new \external_value(PARAM_TEXT,  'Attendance activity name'),
-                'group_name'        => new \external_value(PARAM_TEXT,  'Group name (e.g. GD-1)'),
-                'cohort_name'       => new \external_value(PARAM_TEXT,  'Cohort name'),
-                'total_sessions'    => new \external_value(PARAM_INT,   'All past sessions (sessdate ≤ now), whether marked or not'),
-                'sessions_marked'   => new \external_value(PARAM_INT,   'Sessions where any attendance mark has been recorded (denominator for attendance_pct)'),
-                'attended_sessions' => new \external_value(PARAM_INT,   'Sessions marked Present, Late, or Excused'),
-                'missed_sessions'   => new \external_value(PARAM_INT,   'Sessions marked Absent'),
-                'attendance_pct'    => new \external_value(PARAM_FLOAT, 'Attendance % (attended / sessions_marked × 100; 0 when no marked sessions)'),
-                'at_risk'           => new \external_value(PARAM_INT,   '1 if attendance < 80% with 3+ marked sessions, else 0'),
-                'trainer_id'        => new \external_value(PARAM_INT,   'Trainer user ID (0 = none)'),
-                'trainer_name'      => new \external_value(PARAM_TEXT,  'Trainer full name'),
-                'trainer_email'     => new \external_value(PARAM_TEXT,  'Trainer email address'),
+                'userid'            => new \external_value(PARAM_INT, 'Student user ID'),
+                'fullname'          => new \external_value(PARAM_TEXT, 'Student full name'),
+                'username'          => new \external_value(PARAM_TEXT, 'Student Moodle username'),
+                'student_idnumber'  => new \external_value(PARAM_TEXT, 'Student ID number'),
+                'courseid'          => new \external_value(PARAM_INT, 'Course ID'),
+                'course_name'       => new \external_value(PARAM_TEXT, 'Course full name'),
+                'course_code'       => new \external_value(PARAM_TEXT, 'Course short name / code'),
+                'course_startdate'  => new \external_value(PARAM_INT, 'Course start date (unix timestamp)'),
+                'course_enddate'    => new \external_value(PARAM_INT, 'Course end date (unix timestamp; 0 = no end)'),
+                'attendance_id'     => new \external_value(PARAM_INT, 'Attendance activity ID'),
+                'attendance_name'   => new \external_value(PARAM_TEXT, 'Attendance activity name'),
+                'group_name'        => new \external_value(PARAM_TEXT, 'Group name (e.g. GD-1)'),
+                'cohort_name'       => new \external_value(PARAM_TEXT, 'Cohort name'),
+                'total_sessions'    => new \external_value(PARAM_INT, 'All past sessions (sessdate ≤ now), whether marked or not'),
+                'sessions_marked' => new \external_value(
+                    PARAM_INT,
+                    'Sessions where any attendance mark has been recorded (denominator for attendance_pct)',
+                ),
+                'attended_sessions' => new \external_value(PARAM_INT, 'Sessions marked Present, Late, or Excused'),
+                'missed_sessions'   => new \external_value(PARAM_INT, 'Sessions marked Absent'),
+                'attendance_pct' => new \external_value(
+                    PARAM_FLOAT,
+                    'Attendance % (attended / sessions_marked × 100; 0 when no marked sessions)',
+                ),
+                'at_risk'           => new \external_value(PARAM_INT, '1 if attendance < 80% with 3+ marked sessions, else 0'),
+                'trainer_id'        => new \external_value(PARAM_INT, 'Trainer user ID (0 = none)'),
+                'trainer_name'      => new \external_value(PARAM_TEXT, 'Trainer full name'),
+                'trainer_email'     => new \external_value(PARAM_TEXT, 'Trainer email address'),
             ])
         );
     }

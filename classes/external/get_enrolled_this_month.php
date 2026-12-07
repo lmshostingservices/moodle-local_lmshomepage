@@ -50,7 +50,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_enrolled_this_month.
+ */
 class get_enrolled_this_month extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_enrolled_this_month.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'date_from' => new \external_value(
@@ -74,65 +82,73 @@ class get_enrolled_this_month extends \external_api {
         ]);
     }
 
-    public static function execute(int $date_from = 0, int $date_to = 0, int $cohort_id = 0): array {
+    /**
+     * Runs local_lmshomepage_get_enrolled_this_month.
+     *
+     * @param int $datefrom Start of date range (unix timestamp on cohort_members.timeadded). 0 = start of current calendar month.
+     * @param int $dateto End of date range (unix timestamp on cohort_members.timeadded). 0 = start of next calendar month.
+     * @param int $cohortid Filter to a specific cohort ID. 0 = all cohorts.
+     * @return array
+     */
+    public static function execute(int $datefrom = 0, int $dateto = 0, int $cohortid = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'date_from' => $date_from,
-            'date_to'   => $date_to,
-            'cohort_id' => $cohort_id,
+            'date_from' => $datefrom,
+            'date_to'   => $dateto,
+            'cohort_id' => $cohortid,
         ]);
 
-        if ($date_from <= 0 || $date_to <= 0) {
+        if ($datefrom <= 0 || $dateto <= 0) {
             $now        = time();
             $monthstart = mktime(0, 0, 0, (int)date('n', $now), 1, (int)date('Y', $now));
             $nextmonth  = mktime(0, 0, 0, (int)date('n', $now) + 1, 1, (int)date('Y', $now));
-            $date_from  = $monthstart;
-            $date_to    = $nextmonth;
+            $datefrom  = $monthstart;
+            $dateto    = $nextmonth;
         }
 
         $params = [
-            'date_from' => $date_from,
-            'date_to'   => $date_to,
+            'date_from' => $datefrom,
+            'date_to'   => $dateto,
         ];
 
-        $trainerFieldId = (int)$DB->get_field('user_info_field', 'id', ['shortname' => 'trainername']);
-        $params['tf_id'] = $trainerFieldId > 0 ? $trainerFieldId : -1;
+        $trainerfieldid = (int)$DB->get_field('user_info_field', 'id', ['shortname' => 'trainername']);
+        $params['tf_id'] = $trainerfieldid > 0 ? $trainerfieldid : -1;
 
-        $sqlFullname        = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
-        $sqlTrainerFullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
+        $sqlfullname        = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        $sqltrainerfullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
 
-        $cohortWhere = '';
-        if ($cohort_id > 0) {
-            $params['cohort_id'] = $cohort_id;
+        $cohortwhere = '';
+        if ($cohortid > 0) {
+            $params['cohort_id'] = $cohortid;
             // Restrict the "earliest cohort" resolution itself to this cohort,
             // so cohort_id filters the enrolment event, not just the student.
-            $cohortWhere = 'AND cm_min.cohortid = :cohort_id';
+            $cohortwhere = 'AND cm_min.cohortid = :cohort_id';
         }
 
         // One row per student, guaranteed by two-stage aggregation (no risk
         // of duplicate rows even if two cohort_members rows share an exact
         // timeadded — the second stage deterministically picks the lowest
         // cohortid to break the tie):
-        //   1. min_ta   — earliest timeadded per student (optionally scoped
-        //                 to a single cohort via $cohortWhere).
-        //   2. tie_break — of the (usually one) cohort_members rows matching
-        //                 that earliest timeadded, pick the lowest cohortid.
+        // 1. min_ta   — earliest timeadded per student (optionally scoped
+        // to a single cohort via $cohortWhere).
+        // 2. tie_break — of the (usually one) cohort_members rows matching
+        // that earliest timeadded, pick the lowest cohortid.
         $sql = "
             SELECT
                 u.id                                                      AS userid,
-                {$sqlFullname}                                            AS fullname,
+                {$sqlfullname}                                            AS fullname,
                 u.email,
                 tie_break.cohortid                                        AS cohortid,
                 coh.name                                                  AS cohort_name,
                 min_ta.enrol_date                                         AS enrol_date,
                 COALESCE(trainer.id, 0)                                  AS trainer_id,
-                COALESCE({$sqlTrainerFullname}, NULLIF(TRIM(uid_tr.data), ''), '') AS trainer_name
+                COALESCE({$sqltrainerfullname}, NULLIF(TRIM(uid_tr.data), ''), '') AS trainer_name
             FROM (
                 SELECT cm_min.userid, MIN(cm_min.timeadded) AS enrol_date
                 FROM   {cohort_members} cm_min
-                WHERE  1=1 $cohortWhere
+                WHERE  1=1 $cohortwhere
                 GROUP  BY cm_min.userid
             ) min_ta
             JOIN (
@@ -149,7 +165,7 @@ class get_enrolled_this_month extends \external_api {
                 ON uid_tr.userid = u.id AND uid_tr.fieldid = :tf_id
             LEFT JOIN {user} trainer
                 ON trainer.deleted = 0 AND trainer.suspended = 0
-               AND LOWER(TRIM({$sqlTrainerFullname}))
+               AND LOWER(TRIM({$sqltrainerfullname}))
                  = LOWER(TRIM(uid_tr.data))
             WHERE min_ta.enrol_date >= :date_from
               AND min_ta.enrol_date <  :date_to
@@ -175,16 +191,24 @@ class get_enrolled_this_month extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_enrolled_this_month.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'userid'       => new \external_value(PARAM_INT,  'Student user ID'),
+                'userid'       => new \external_value(PARAM_INT, 'Student user ID'),
                 'fullname'     => new \external_value(PARAM_TEXT, 'Student full name'),
                 'email'        => new \external_value(PARAM_TEXT, 'Student email'),
-                'cohortid'     => new \external_value(PARAM_INT,  'Earliest cohort ID the student was assigned to'),
+                'cohortid'     => new \external_value(PARAM_INT, 'Earliest cohort ID the student was assigned to'),
                 'cohort_name'  => new \external_value(PARAM_TEXT, 'Name of that earliest cohort'),
-                'enrol_date'   => new \external_value(PARAM_INT,  'cohort_members.timeadded for the earliest cohort — the enrolment date'),
-                'trainer_id'   => new \external_value(PARAM_INT,  'Trainer user ID (0 = unassigned or unmatched)'),
+                'enrol_date' => new \external_value(
+                    PARAM_INT,
+                    'cohort_members.timeadded for the earliest cohort — the enrolment date',
+                ),
+                'trainer_id'   => new \external_value(PARAM_INT, 'Trainer user ID (0 = unassigned or unmatched)'),
                 'trainer_name' => new \external_value(PARAM_TEXT, 'Trainer name from trainername profile field'),
             ])
         );

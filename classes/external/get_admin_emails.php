@@ -1,17 +1,18 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// Moodle is free software.
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
 //
-// You can redistribute it and/or modify it under the terms of the GNU General Public License
-// As published by the Free Software Foundation, either version 3 of the License, or any later version.
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// Moodle is distributed in the hope that it will be useful.
-// However, it is WITHOUT ANY WARRANTY, including implied warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License along with Moodle.
-// If not, see <http://www.gnu.org/licenses/>.
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * External function: local_lmshomepage_get_admin_emails
@@ -45,7 +46,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_admin_emails.
+ */
 class get_admin_emails extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_admin_emails.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([]);
     }
@@ -62,14 +71,14 @@ class get_admin_emails extends \external_api {
         self::validate_context(\context_system::instance());
 
         // Moodle stores site admin IDs as a comma-separated string in mdl_config.
-        $adminIds = explode(',', $CFG->siteadmins ?? '');
-        $adminIds = array_filter(array_map('intval', $adminIds));
+        $adminids = explode(',', $CFG->siteadmins ?? '');
+        $adminids = array_filter(array_map('intval', $adminids));
 
-        if (empty($adminIds)) {
+        if (empty($adminids)) {
             return [];
         }
 
-        [$insql, $inparams] = $DB->get_in_or_equal($adminIds, SQL_PARAMS_NAMED, 'adm');
+        [$insql, $inparams] = $DB->get_in_or_equal($adminids, SQL_PARAMS_NAMED, 'adm');
 
         $sql = "
             SELECT id, firstname, lastname, email
@@ -94,10 +103,15 @@ class get_admin_emails extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_admin_emails.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'userid'   => new \external_value(PARAM_INT,  'Administrator user ID'),
+                'userid'   => new \external_value(PARAM_INT, 'Administrator user ID'),
                 'fullname' => new \external_value(PARAM_TEXT, 'Administrator full name'),
                 'email'    => new \external_value(PARAM_TEXT, 'Administrator email address'),
             ])

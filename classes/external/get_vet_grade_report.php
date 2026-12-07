@@ -55,112 +55,142 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_vet_grade_report.
+ */
 class get_vet_grade_report extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_vet_grade_report.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
-            'course_id'      => new \external_value(PARAM_INT,  'Filter to a specific course ID. 0 = all.', VALUE_DEFAULT, 0),
-            'student_userid' => new \external_value(PARAM_INT,  'Filter to a specific student user ID. 0 = all.', VALUE_DEFAULT, 0),
-            'group_id'       => new \external_value(PARAM_INT,  'Filter to a Moodle group (e.g. GD-1). 0 = all.', VALUE_DEFAULT, 0),
-            'cohort_id'      => new \external_value(PARAM_INT,  'Filter to a Moodle cohort. 0 = all.', VALUE_DEFAULT, 0),
-            'trainer_userid' => new \external_value(PARAM_INT,  'Filter to a trainer user ID. 0 = all.', VALUE_DEFAULT, 0),
-            'from_date'      => new \external_value(PARAM_INT,  'Unix timestamp lower bound for graded_date. 0 = no lower bound.', VALUE_DEFAULT, 0),
-            'to_date'        => new \external_value(PARAM_INT,  'Unix timestamp upper bound for graded_date. 0 = no upper bound.', VALUE_DEFAULT, 0),
+            'course_id'      => new \external_value(PARAM_INT, 'Filter to a specific course ID. 0 = all.', VALUE_DEFAULT, 0),
+            'student_userid' => new \external_value(PARAM_INT, 'Filter to a specific student user ID. 0 = all.', VALUE_DEFAULT, 0),
+            'group_id'       => new \external_value(PARAM_INT, 'Filter to a Moodle group (e.g. GD-1). 0 = all.', VALUE_DEFAULT, 0),
+            'cohort_id'      => new \external_value(PARAM_INT, 'Filter to a Moodle cohort. 0 = all.', VALUE_DEFAULT, 0),
+            'trainer_userid' => new \external_value(PARAM_INT, 'Filter to a trainer user ID. 0 = all.', VALUE_DEFAULT, 0),
+            'from_date' => new \external_value(
+                PARAM_INT,
+                'Unix timestamp lower bound for graded_date. 0 = no lower bound.',
+                VALUE_DEFAULT,
+                0,
+            ),
+            'to_date' => new \external_value(
+                PARAM_INT,
+                'Unix timestamp upper bound for graded_date. 0 = no upper bound.',
+                VALUE_DEFAULT,
+                0,
+            ),
         ]);
     }
 
+    /**
+     * Runs local_lmshomepage_get_vet_grade_report.
+     *
+     * @param int $courseid Filter to a specific course ID. 0 = all.
+     * @param int $studentuserid Filter to a specific student user ID. 0 = all.
+     * @param int $groupid Filter to a Moodle group (e.g. GD-1). 0 = all.
+     * @param int $cohortid Filter to a Moodle cohort. 0 = all.
+     * @param int $traineruserid Filter to a trainer user ID. 0 = all.
+     * @param int $fromdate Unix timestamp lower bound for graded_date. 0 = no lower bound.
+     * @param int $todate Unix timestamp upper bound for graded_date. 0 = no upper bound.
+     * @return array
+     */
     public static function execute(
-        int $course_id      = 0,
-        int $student_userid = 0,
-        int $group_id       = 0,
-        int $cohort_id      = 0,
-        int $trainer_userid = 0,
-        int $from_date      = 0,
-        int $to_date        = 0
+        int $courseid = 0,
+        int $studentuserid = 0,
+        int $groupid = 0,
+        int $cohortid = 0,
+        int $traineruserid = 0,
+        int $fromdate = 0,
+        int $todate = 0
     ): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'course_id'      => $course_id,
-            'student_userid' => $student_userid,
-            'group_id'       => $group_id,
-            'cohort_id'      => $cohort_id,
-            'trainer_userid' => $trainer_userid,
-            'from_date'      => $from_date,
-            'to_date'        => $to_date,
+            'course_id'      => $courseid,
+            'student_userid' => $studentuserid,
+            'group_id'       => $groupid,
+            'cohort_id'      => $cohortid,
+            'trainer_userid' => $traineruserid,
+            'from_date'      => $fromdate,
+            'to_date'        => $todate,
         ]);
 
         $now    = time();
         $params = ['now1' => $now, 'now2' => $now, 'itemtype_mod' => 'mod'];
 
-        // ── Optional filters ──────────────────────────────────────────────────
-        $where_course  = '';
-        $where_student = '';
-        $where_trainer = '';
-        $where_from    = '';
-        $where_to      = '';
-        $join_group    = '';
-        $join_cohort   = '';
+        // Optional filters.
+        $wherecourse  = '';
+        $wherestudent = '';
+        $wheretrainer = '';
+        $wherefrom    = '';
+        $whereto      = '';
+        $joingroup    = '';
+        $joincohort   = '';
 
-        if ($course_id > 0) {
-            $params['course_id'] = $course_id;
-            $where_course = 'AND c.id = :course_id';
+        if ($courseid > 0) {
+            $params['course_id'] = $courseid;
+            $wherecourse = 'AND c.id = :course_id';
         }
-        if ($student_userid > 0) {
-            $params['student_userid'] = $student_userid;
-            $where_student = 'AND u.id = :student_userid';
+        if ($studentuserid > 0) {
+            $params['student_userid'] = $studentuserid;
+            $wherestudent = 'AND u.id = :student_userid';
         }
-        if ($group_id > 0) {
-            $params['group_id'] = $group_id;
-            $join_group  = 'JOIN {groups_members} gm_flt ON gm_flt.userid = u.id AND gm_flt.groupid = :group_id';
+        if ($groupid > 0) {
+            $params['group_id'] = $groupid;
+            $joingroup  = 'JOIN {groups_members} gm_flt ON gm_flt.userid = u.id AND gm_flt.groupid = :group_id';
         }
-        if ($cohort_id > 0) {
-            $params['cohort_id'] = $cohort_id;
-            $join_cohort = 'JOIN {cohort_members} cm_flt ON cm_flt.userid = u.id AND cm_flt.cohortid = :cohort_id';
+        if ($cohortid > 0) {
+            $params['cohort_id'] = $cohortid;
+            $joincohort = 'JOIN {cohort_members} cm_flt ON cm_flt.userid = u.id AND cm_flt.cohortid = :cohort_id';
         }
-        $t_map_filter     = '';
-        $t_map_filter_crs = '';
-        if ($trainer_userid > 0) {
+        $tmapfilter     = '';
+        $tmapfiltercrs = '';
+        if ($traineruserid > 0) {
             // Moodle's DBAL does not allow the same named parameter to appear twice
             // in one query (see :now1/:now2 pattern above).  We need two bindings
             // for the same value — one per subquery.
-            $params['trainer_userid']  = $trainer_userid;
-            $params['trainer_userid2'] = $trainer_userid;
-            $t_map_filter     = 'AND u_t.id = :trainer_userid';   // used in t_map_grp
-            $t_map_filter_crs = 'AND u_t.id = :trainer_userid2';  // used in t_map_crs
-            $where_trainer = 'AND (t_map_grp.trainer_id IS NOT NULL OR t_map_crs.trainer_id IS NOT NULL)';
+            $params['trainer_userid']  = $traineruserid;
+            $params['trainer_userid2'] = $traineruserid;
+            $tmapfilter     = 'AND u_t.id = :trainer_userid';   // Used in t_map_grp.
+            $tmapfiltercrs = 'AND u_t.id = :trainer_userid2';  // Used in t_map_crs.
+            $wheretrainer = 'AND (t_map_grp.trainer_id IS NOT NULL OR t_map_crs.trainer_id IS NOT NULL)';
         }
-        if ($from_date > 0) {
-            $params['from_date'] = $from_date;
-            $where_from = 'AND COALESCE(gg.timemodified, 0) >= :from_date';
+        if ($fromdate > 0) {
+            $params['from_date'] = $fromdate;
+            $wherefrom = 'AND COALESCE(gg.timemodified, 0) >= :from_date';
         }
-        if ($to_date > 0) {
-            $params['to_date'] = $to_date;
-            $where_to = 'AND COALESCE(gg.timemodified, 0) <= :to_date';
+        if ($todate > 0) {
+            $params['to_date'] = $todate;
+            $whereto = 'AND COALESCE(gg.timemodified, 0) <= :to_date';
         }
 
-        // ── Assignment module ID (for due/submitted dates) ─────────────────────
-        $assignModId = (int) $DB->get_field('modules', 'id', ['name' => 'assign']);
+        // Assignment module ID (for due/submitted dates).
+        $assignmodid = (int) $DB->get_field('modules', 'id', ['name' => 'assign']);
 
-        // ── Main query ────────────────────────────────────────────────────────
+        // Main query.
         // Trainer exclusion guard: exclude system/test accounts from trainer lookup.
         // - lastaccess = 0 → account has never logged in (test/placeholder accounts)
         // - firstname LIKE 'test%' (case-insensitive) → named "Test Teacher" etc.
-        // - username IN ('admin','guest') → system accounts
-        $trainer_exclusion = "AND u_t.lastaccess > 0
+        // - username IN ('admin','guest') → system accounts.
+        $trainerexclusion = "AND u_t.lastaccess > 0
                               AND LOWER(u_t.firstname) NOT LIKE 'test%'
                               AND u_t.username NOT IN ('admin', 'guest')";
 
-        // ── DB-portable string concatenation helpers ──────────────────────────
-        $sql_recid        = $DB->sql_concat('u.id', "'_'", 'gi.id');
-        $sql_fullname     = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
-        $sql_trainer_name = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
+        // DB-portable string concatenation helpers.
+        $sqlrecid        = $DB->sql_concat('u.id', "'_'", 'gi.id');
+        $sqlfullname     = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        $sqltrainername = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
 
         $sql = "
             SELECT
-                {$sql_recid}                                            AS recid,
+                {$sqlrecid}                                            AS recid,
                 u.id                                                     AS userid,
-                {$sql_fullname}                                         AS fullname,
+                {$sqlfullname}                                         AS fullname,
                 COALESCE(u.username, '')                                AS username,
                 COALESCE(u.idnumber, '')                                AS student_idnumber,
                 c.id                                                     AS courseid,
@@ -181,7 +211,7 @@ class get_vet_grade_report extends \external_api {
                 COALESCE(gg.timemodified, 0)                            AS graded_date,
                 COALESCE(cmc.completionstate, 0)                        AS completionstate,
                 COALESCE(trainer.id, 0)                                 AS trainer_id,
-                COALESCE({$sql_trainer_name}, '')                       AS trainer_name,
+                COALESCE({$sqltrainername}, '')                       AS trainer_name,
                 COALESCE(trainer.email, '')                             AS trainer_email
             FROM   {grade_items} gi
             JOIN   {course} c  ON c.id = gi.courseid AND c.id != 1 AND c.visible = 1
@@ -231,9 +261,9 @@ class get_vet_grade_report extends \external_api {
                                      AND ro_t.shortname IN ('editingteacher','teacher','trainer')
                 JOIN     {user}   u_t ON u_t.id = ra_t.userid
                                      AND u_t.deleted = 0 AND u_t.suspended = 0
-                                     $trainer_exclusion
+                                     $trainerexclusion
                 JOIN     {groups_members} gm_t ON gm_t.userid = u_t.id
-                $t_map_filter
+                $tmapfilter
                 GROUP BY ra_t.contextid, gm_t.groupid
             ) t_map_grp ON t_map_grp.contextid = ctx.id
                        AND t_map_grp.groupid = grp_sub.groupid
@@ -244,98 +274,103 @@ class get_vet_grade_report extends \external_api {
                                      AND ro_t.shortname IN ('editingteacher','teacher','trainer')
                 JOIN     {user}   u_t ON u_t.id = ra_t.userid
                                      AND u_t.deleted = 0 AND u_t.suspended = 0
-                                     $trainer_exclusion
-                $t_map_filter_crs
+                                     $trainerexclusion
+                $tmapfiltercrs
                 GROUP BY ra_t.contextid
             ) t_map_crs ON t_map_crs.contextid = ctx.id
             LEFT JOIN {user} trainer ON trainer.id = COALESCE(t_map_grp.trainer_id, t_map_crs.trainer_id)
-            $join_group
-            $join_cohort
+            $joingroup
+            $joincohort
             WHERE  gi.itemtype = :itemtype_mod
               AND  gi.hidden = 0
               AND  gi.itemmodule != 'attendance'
               AND  cm.id IS NOT NULL
-              $where_course
-              $where_student
-              $where_trainer
-              $where_from
-              $where_to
+              $wherecourse
+              $wherestudent
+              $wheretrainer
+              $wherefrom
+              $whereto
             ORDER BY c.fullname, u.lastname, u.firstname, gi.sortorder
         ";
 
         $rows = $DB->get_records_sql($sql, $params);
 
-        // ── Build assignment due/submitted lookup (cheap per-row is fine) ──────
+        // Build assignment due/submitted lookup (cheap per-row is fine).
         // We only need this if assign module exists.
-        $assignLookup = [];
-        if ($assignModId) {
-            $sql_assign_key = $DB->sql_concat('asub.userid', "'_'", 'cm2.id');
-            $assignSql = "
+        $assignlookup = [];
+        if ($assignmodid) {
+            $sqlassignkey = $DB->sql_concat('asub.userid', "'_'", 'cm2.id');
+            $assignsql = "
                 SELECT
-                    {$sql_assign_key}                AS key2,
+                    {$sqlassignkey}                AS key2,
                     COALESCE(a.duedate, 0)           AS due_date,
                     COALESCE(asub.timemodified, 0)   AS submitted_date
                 FROM {assign} a
                 JOIN {course_modules} cm2 ON cm2.instance = a.id AND cm2.module = :amod
                 LEFT JOIN {assign_submission} asub ON asub.assignment = a.id AND asub.latest = 1
             ";
-            foreach ($DB->get_records_sql($assignSql, ['amod' => $assignModId]) as $r) {
-                $assignLookup[$r->key2] = $r;
+            foreach ($DB->get_records_sql($assignsql, ['amod' => $assignmodid]) as $r) {
+                $assignlookup[$r->key2] = $r;
             }
         }
 
         $result = [];
         foreach ($rows as $row) {
-            // ── Competency status from grade scale ──────────────────────────────
-            $competencyStatus = '';
-            $gradePercent     = -1.0;
+            // Competency status from grade scale.
+            $competencystatus = '';
+            $gradepercent     = -1.0;
             $finalgrade       = (float) $row->finalgrade;
             $grademax         = (float) $row->grademax;
 
             if ($finalgrade >= 0) {
                 if (!empty($row->scale_values) && (int)$row->scaleid > 0) {
-                    // Scale-based grade: finalgrade is 1-based index into scale
-                    $scaleItems = array_map('trim', explode(',', $row->scale_values));
+                    // Scale-based grade: finalgrade is 1-based index into scale.
+                    $scaleitems = array_map('trim', explode(',', $row->scale_values));
                     $idx        = (int) round($finalgrade) - 1;
-                    $rawLabel   = isset($scaleItems[$idx]) ? strtoupper(trim($scaleItems[$idx])) : '';
+                    $rawlabel   = isset($scaleitems[$idx]) ? strtoupper(trim($scaleitems[$idx])) : '';
 
-                    // Normalise common VET labels
-                    if ($rawLabel === 'C'   || strpos($rawLabel, 'COMP') === 0) { $competencyStatus = 'C'; }
-                    elseif ($rawLabel === 'NYC' || strpos($rawLabel, 'NOT YET') === 0) { $competencyStatus = 'NYC'; }
-                    elseif ($rawLabel === 'RPL' || strpos($rawLabel, 'RECOGNIT') === 0) { $competencyStatus = 'RPL'; }
-                    elseif ($rawLabel === 'CT'  || strpos($rawLabel, 'CREDIT') === 0)   { $competencyStatus = 'CT'; }
-                    else { $competencyStatus = $rawLabel ?: ''; }
+                    // Normalise common VET labels.
+                    if ($rawlabel === 'C'   || strpos($rawlabel, 'COMP') === 0) {
+                        $competencystatus = 'C';
+                    } else if ($rawlabel === 'NYC' || strpos($rawlabel, 'NOT YET') === 0) {
+                        $competencystatus = 'NYC';
+                    } else if ($rawlabel === 'RPL' || strpos($rawlabel, 'RECOGNIT') === 0) {
+                        $competencystatus = 'RPL';
+                    } else if ($rawlabel === 'CT'  || strpos($rawlabel, 'CREDIT') === 0) {
+                        $competencystatus = 'CT';
+                    } else {
+                        $competencystatus = $rawlabel ?: '';
+                    }
 
-                    // Percentage equivalent for display
-                    $gradePercent = count($scaleItems) > 1
-                        ? round(($idx / (count($scaleItems) - 1)) * 100)
+                    // Percentage equivalent for display.
+                    $gradepercent = count($scaleitems) > 1
+                        ? round(($idx / (count($scaleitems) - 1)) * 100)
                         : ($finalgrade > 0 ? 100.0 : 0.0);
-
                 } else {
-                    // Percentage-based grade: 100% = Competent (C), anything less = NYC
-                    $gradePercent = $grademax > 0 ? round(($finalgrade / $grademax) * 100) : 0;
-                    $competencyStatus = $gradePercent >= 100 ? 'C' : 'NYC';
+                    // Percentage-based grade: 100% = Competent (C), anything less = NYC.
+                    $gradepercent = $grademax > 0 ? round(($finalgrade / $grademax) * 100) : 0;
+                    $competencystatus = $gradepercent >= 100 ? 'C' : 'NYC';
                 }
             }
 
-            // ── Completion status ───────────────────────────────────────────────
-            $completionMap  = [0 => 'Not attempted', 1 => 'Complete', 2 => 'Complete', 3 => 'Incomplete'];
-            $completionStatus = $completionMap[(int)$row->completionstate] ?? 'Not attempted';
+            // Completion status.
+            $completionmap  = [0 => 'Not attempted', 1 => 'Complete', 2 => 'Complete', 3 => 'Incomplete'];
+            $completionstatus = $completionmap[(int)$row->completionstate] ?? 'Not attempted';
 
-            // ── Assignment-specific dates ───────────────────────────────────────
-            $cmId         = (int) $row->cm_id;
-            $userId       = (int) $row->userid;
-            $lookupKey    = "{$userId}_{$cmId}";
-            $dueDate      = (int) ($assignLookup[$lookupKey]->due_date ?? 0);
-            $submittedDate = (int) ($assignLookup[$lookupKey]->submitted_date ?? 0);
+            // Assignment-specific dates.
+            $cmid         = (int) $row->cm_id;
+            $userid       = (int) $row->userid;
+            $lookupkey    = "{$userid}_{$cmid}";
+            $duedate      = (int) ($assignlookup[$lookupkey]->due_date ?? 0);
+            $submitteddate = (int) ($assignlookup[$lookupkey]->submitted_date ?? 0);
             // A grade is authoritative even when Moodle has no assignment
             // submission row/timestamp (for example, a manually entered grade).
-            $submissionStatus = ($gradePercent >= 0 || (int)$row->graded_date > 0)
+            $submissionstatus = ($gradepercent >= 0 || (int)$row->graded_date > 0)
                 ? 'graded'
-                : ($submittedDate > 0 ? 'submitted' : 'notsubmitted');
+                : ($submitteddate > 0 ? 'submitted' : 'notsubmitted');
 
             $result[] = [
-                'userid'            => $userId,
+                'userid'            => $userid,
                 'fullname'          => (string) $row->fullname,
                 'username'          => (string) $row->username,
                 'student_idnumber'  => (string) $row->student_idnumber,
@@ -349,13 +384,13 @@ class get_vet_grade_report extends \external_api {
                 'grade_item_id'     => (int)    $row->grade_item_id,
                 'unit_name'         => (string) $row->unit_name,
                 'unit_code'         => (string) $row->unit_code,
-                'due_date'          => $dueDate,
-                'submitted_date'    => $submittedDate,
+                'due_date'          => $duedate,
+                'submitted_date'    => $submitteddate,
                 'graded_date'       => (int)    $row->graded_date,
-                'submission_status' => $submissionStatus,
-                'grade_percent'     => (float)  $gradePercent,
-                'competency_status' => $competencyStatus,
-                'completion_status' => $completionStatus,
+                'submission_status' => $submissionstatus,
+                'grade_percent'     => (float)  $gradepercent,
+                'competency_status' => $competencystatus,
+                'completion_status' => $completionstatus,
                 'trainer_id'        => (int)    $row->trainer_id,
                 'trainer_name'      => (string) $row->trainer_name,
                 'trainer_email'     => (string) $row->trainer_email,
@@ -365,33 +400,38 @@ class get_vet_grade_report extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_vet_grade_report.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'userid'            => new \external_value(PARAM_INT,   'Student user ID'),
-                'fullname'          => new \external_value(PARAM_TEXT,  'Student full name'),
-                'username'          => new \external_value(PARAM_TEXT,  'Student Moodle username'),
-                'student_idnumber'  => new \external_value(PARAM_TEXT,  'Student ID number (e.g. SID-12345)'),
-                'courseid'          => new \external_value(PARAM_INT,   'Course ID'),
-                'course_name'       => new \external_value(PARAM_TEXT,  'Course full name'),
-                'course_code'       => new \external_value(PARAM_TEXT,  'Course short name / code'),
-                'course_startdate'  => new \external_value(PARAM_INT,   'Course start date (unix timestamp)'),
-                'course_enddate'    => new \external_value(PARAM_INT,   'Course end date (unix timestamp; 0 = no end)'),
-                'group_name'        => new \external_value(PARAM_TEXT,  'Group name (e.g. GD-1)'),
-                'cohort_name'       => new \external_value(PARAM_TEXT,  'Cohort name'),
-                'grade_item_id'     => new \external_value(PARAM_INT,   'Grade item ID'),
-                'unit_name'         => new \external_value(PARAM_TEXT,  'Unit / activity name'),
-                'unit_code'         => new \external_value(PARAM_TEXT,  'Unit code (from grade item idnumber or course shortname)'),
-                'due_date'          => new \external_value(PARAM_INT,   'Assessment due date (unix timestamp; 0 = none)'),
-                'submitted_date'    => new \external_value(PARAM_INT,   'Date student submitted (unix timestamp; 0 = not submitted)'),
-                'graded_date'       => new \external_value(PARAM_INT,   'Date graded (unix timestamp; 0 = not graded)'),
+                'userid'            => new \external_value(PARAM_INT, 'Student user ID'),
+                'fullname'          => new \external_value(PARAM_TEXT, 'Student full name'),
+                'username'          => new \external_value(PARAM_TEXT, 'Student Moodle username'),
+                'student_idnumber'  => new \external_value(PARAM_TEXT, 'Student ID number (e.g. SID-12345)'),
+                'courseid'          => new \external_value(PARAM_INT, 'Course ID'),
+                'course_name'       => new \external_value(PARAM_TEXT, 'Course full name'),
+                'course_code'       => new \external_value(PARAM_TEXT, 'Course short name / code'),
+                'course_startdate'  => new \external_value(PARAM_INT, 'Course start date (unix timestamp)'),
+                'course_enddate'    => new \external_value(PARAM_INT, 'Course end date (unix timestamp; 0 = no end)'),
+                'group_name'        => new \external_value(PARAM_TEXT, 'Group name (e.g. GD-1)'),
+                'cohort_name'       => new \external_value(PARAM_TEXT, 'Cohort name'),
+                'grade_item_id'     => new \external_value(PARAM_INT, 'Grade item ID'),
+                'unit_name'         => new \external_value(PARAM_TEXT, 'Unit / activity name'),
+                'unit_code'         => new \external_value(PARAM_TEXT, 'Unit code (from grade item idnumber or course shortname)'),
+                'due_date'          => new \external_value(PARAM_INT, 'Assessment due date (unix timestamp; 0 = none)'),
+                'submitted_date'    => new \external_value(PARAM_INT, 'Date student submitted (unix timestamp; 0 = not submitted)'),
+                'graded_date'       => new \external_value(PARAM_INT, 'Date graded (unix timestamp; 0 = not graded)'),
                  'submission_status' => new \external_value(PARAM_ALPHA, 'Submission status: graded, submitted, or notsubmitted'),
                 'grade_percent'     => new \external_value(PARAM_FLOAT, 'Grade as percentage (-1 = not yet graded)'),
-                'competency_status' => new \external_value(PARAM_TEXT,  'VET competency status: C, NYC, RPL, CT, or empty string'),
-                'completion_status' => new \external_value(PARAM_TEXT,  'Completion status: Complete, Incomplete, or Not attempted'),
-                'trainer_id'        => new \external_value(PARAM_INT,   'Trainer user ID (0 = none assigned)'),
-                'trainer_name'      => new \external_value(PARAM_TEXT,  'Trainer full name'),
-                'trainer_email'     => new \external_value(PARAM_TEXT,  'Trainer email address'),
+                'competency_status' => new \external_value(PARAM_TEXT, 'VET competency status: C, NYC, RPL, CT, or empty string'),
+                'completion_status' => new \external_value(PARAM_TEXT, 'Completion status: Complete, Incomplete, or Not attempted'),
+                'trainer_id'        => new \external_value(PARAM_INT, 'Trainer user ID (0 = none assigned)'),
+                'trainer_name'      => new \external_value(PARAM_TEXT, 'Trainer full name'),
+                'trainer_email'     => new \external_value(PARAM_TEXT, 'Trainer email address'),
             ])
         );
     }

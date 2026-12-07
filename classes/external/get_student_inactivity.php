@@ -55,7 +55,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_student_inactivity.
+ */
 class get_student_inactivity extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_student_inactivity.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'threshold_days' => new \external_value(
@@ -82,38 +90,38 @@ class get_student_inactivity extends \external_api {
     /**
      * Return students who have been inactive for threshold_days or more.
      *
-     * @param int $threshold_days Minimum days of inactivity.
-     * @param int $cohort_id      Optional cohort filter (0 = all).
-     * @param int $trainer_userid Optional trainer filter (0 = all).
+     * @param int $thresholddays Minimum days of inactivity.
+     * @param int $cohortid Optional cohort filter (0 = all).
+     * @param int $traineruserid Optional trainer filter (0 = all).
      * @return array
      */
-    public static function execute(int $threshold_days = 7, int $cohort_id = 0, int $trainer_userid = 0): array {
+    public static function execute(int $thresholddays = 7, int $cohortid = 0, int $traineruserid = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'threshold_days' => $threshold_days,
-            'cohort_id'      => $cohort_id,
-            'trainer_userid' => $trainer_userid,
+            'threshold_days' => $thresholddays,
+            'cohort_id'      => $cohortid,
+            'trainer_userid' => $traineruserid,
         ]);
 
         $params = [];
         $now    = time();
-        $cutoff = $now - ($threshold_days * DAYSECS);
+        $cutoff = $now - ($thresholddays * DAYSECS);
         $params['cutoff']  = $cutoff;
         $params['now_ts']  = $now;
-        $params['now_ts2'] = $now; // second reference in WHERE (named params can't repeat)
+        $params['now_ts2'] = $now; // Second reference in WHERE (named params can't repeat).
 
-        $cohortJoin = '';
-        if ($cohort_id > 0) {
-            $params['cohort_id'] = $cohort_id;
-            $cohortJoin  = "JOIN {cohort_members} cm2 ON cm2.userid = u.id AND cm2.cohortid = :cohort_id";
+        $cohortjoin = '';
+        if ($cohortid > 0) {
+            $params['cohort_id'] = $cohortid;
+            $cohortjoin  = "JOIN {cohort_members} cm2 ON cm2.userid = u.id AND cm2.cohortid = :cohort_id";
         }
 
-        $trainerWhere = '';
-        if ($trainer_userid > 0) {
-            $params['trainer_userid'] = $trainer_userid;
-            $trainerWhere = "AND trainer.id = :trainer_userid";
+        $trainerwhere = '';
+        if ($traineruserid > 0) {
+            $params['trainer_userid'] = $traineruserid;
+            $trainerwhere = "AND trainer.id = :trainer_userid";
         }
 
         // Trainer from the 'trainername' custom profile field ("Your Trainer Is"), consistent
@@ -123,15 +131,15 @@ class get_student_inactivity extends \external_api {
         $params['tf_id'] = ((int) $DB->get_field('user_info_field', 'id', ['shortname' => 'trainername'])) ?: -1;
 
         // DB-portable name concatenation (handles NULL coalescing correctly on all DB engines).
-        $sqlFullname        = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
-        $sqlTrainerFullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
+        $sqlfullname        = $DB->sql_concat('u.firstname', "' '", 'u.lastname');
+        $sqltrainerfullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
 
-        $trainerJoin = "
+        $trainerjoin = "
             LEFT JOIN {user_info_data} uid_tr
                    ON uid_tr.userid = u.id AND uid_tr.fieldid = :tf_id
             LEFT JOIN {user} trainer
                    ON trainer.deleted = 0 AND trainer.suspended = 0
-                  AND LOWER(TRIM({$sqlTrainerFullname}))
+                  AND LOWER(TRIM({$sqltrainerfullname}))
                     = LOWER(TRIM(uid_tr.data))
         ";
 
@@ -141,13 +149,17 @@ class get_student_inactivity extends \external_api {
         $sql = "
             SELECT
                 u.id                                                 AS userid,
-                {$sqlFullname}                                       AS fullname,
+                {$sqlfullname}                                       AS fullname,
                 u.email,
                 GREATEST(COALESCE(MAX(ula.timeaccess), 0), COALESCE(u.lastaccess, 0)) AS last_access,
-                FLOOR((:now_ts - GREATEST(COALESCE(MAX(ula.timeaccess), 0), COALESCE(u.lastaccess, 0), COALESCE(u.firstaccess, 0))) / 86400)
+                FLOOR((:now_ts - GREATEST(
+                    COALESCE(MAX(ula.timeaccess), 0),
+                    COALESCE(u.lastaccess, 0),
+                    COALESCE(u.firstaccess, 0)
+                )) / 86400)
                                                                      AS days_inactive,
                 COALESCE(trainer.id, 0)                             AS trainer_id,
-                COALESCE({$sqlTrainerFullname}, NULLIF(TRIM(uid_tr.data), ''), '')
+                COALESCE({$sqltrainerfullname}, NULLIF(TRIM(uid_tr.data), ''), '')
                                                                      AS trainer_name
             FROM {user} u
             -- Active enrolments only
@@ -156,13 +168,13 @@ class get_student_inactivity extends \external_api {
             JOIN {enrol} e            ON e.id = ue.enrolid
             JOIN {course} c           ON c.id = e.courseid AND c.id != 1 AND c.visible = 1
             LEFT JOIN {user_lastaccess} ula ON ula.userid = u.id AND ula.courseid = e.courseid
-            $trainerJoin
-            $cohortJoin
+            $trainerjoin
+            $cohortjoin
             WHERE u.deleted  = 0
               AND u.suspended = 0
               AND u.id       != 1
               AND u.username != 'guest'
-              $trainerWhere
+              $trainerwhere
             GROUP BY u.id, u.firstname, u.lastname, u.email, u.firstaccess, u.lastaccess,
                      trainer.id, trainer.firstname, trainer.lastname, uid_tr.data
             HAVING GREATEST(COALESCE(MAX(ula.timeaccess), 0), COALESCE(u.lastaccess, 0), COALESCE(u.firstaccess, 0)) <= :cutoff
@@ -219,7 +231,7 @@ class get_student_inactivity extends \external_api {
                 'cohort_name'  => $meta['cohort_name'],
                 'group_name'   => $meta['group_name'],
                 'last_access'  => (int)    $row->last_access,
-                'days_inactive'=> (int)    $row->days_inactive,
+                'days_inactive' => (int)    $row->days_inactive,
                 'trainer_id'   => (int)    $row->trainer_id,
                 'trainer_name' => (string) $row->trainer_name,
             ];
@@ -228,17 +240,22 @@ class get_student_inactivity extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_student_inactivity.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'userid'        => new \external_value(PARAM_INT,  'Student user ID'),
+                'userid'        => new \external_value(PARAM_INT, 'Student user ID'),
                 'fullname'      => new \external_value(PARAM_TEXT, 'Student full name'),
                 'email'         => new \external_value(PARAM_TEXT, 'Student email address'),
                 'cohort_name'   => new \external_value(PARAM_TEXT, 'Cohort name (first cohort found for this student)'),
                 'group_name'    => new \external_value(PARAM_TEXT, 'Group name (first group found for this student)'),
-                'last_access'   => new \external_value(PARAM_INT,  'Unix timestamp of last site/course access (0 = never)'),
-                'days_inactive' => new \external_value(PARAM_INT,  'Number of days since last access'),
-                'trainer_id'    => new \external_value(PARAM_INT,  'Allocated trainer user ID (0 = unassigned)'),
+                'last_access'   => new \external_value(PARAM_INT, 'Unix timestamp of last site/course access (0 = never)'),
+                'days_inactive' => new \external_value(PARAM_INT, 'Number of days since last access'),
+                'trainer_id'    => new \external_value(PARAM_INT, 'Allocated trainer user ID (0 = unassigned)'),
                 'trainer_name'  => new \external_value(PARAM_TEXT, 'Allocated trainer full name (empty = unassigned)'),
             ])
         );

@@ -53,7 +53,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_trainers.
+ */
 class get_trainers extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_trainers.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'course_id' => new \external_value(
@@ -65,12 +73,18 @@ class get_trainers extends \external_api {
         ]);
     }
 
-    public static function execute(int $course_id = 0): array {
+    /**
+     * Runs local_lmshomepage_get_trainers.
+     *
+     * @param int $courseid Kept for API compatibility. Not used — trainers are derived from the trainername profile field.
+     * @return array
+     */
+    public static function execute(int $courseid = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
-            'course_id' => $course_id,
+            'course_id' => $courseid,
         ]);
 
         $now = time();
@@ -80,13 +94,13 @@ class get_trainers extends \external_api {
         // If it does not exist fall back to the role-based approach so that
         // sites without the trainername field (e.g. AIOP) still get a
         // populated trainer list.
-        $fieldId = (int) $DB->get_field('user_info_field', 'id', ['shortname' => 'trainername']);
+        $fieldid = (int) $DB->get_field('user_info_field', 'id', ['shortname' => 'trainername']);
 
-        // ── DB-portable string concatenation helper ───────────────────────────
-        $sql_trainer_name_match = 'LOWER(TRIM(' . $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname') . '))';
+        // DB-portable string concatenation helper.
+        $sqltrainernamematch = 'LOWER(TRIM(' . $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname') . '))';
 
-        if ($fieldId) {
-            // ── Profile-field path (Wombat) ───────────────────────────────────
+        if ($fieldid) {
+            // Profile-field path (Wombat).
             // Trainer identity comes from the trainername custom field set on
             // each student's profile.  This guarantees the list matches the
             // Trainer Allocation and Completed Units reports exactly.
@@ -134,7 +148,7 @@ class get_trainers extends \external_api {
                     AND trainer.suspended = 0
                     AND trainer.id       != 1
                     AND trainer.username NOT IN ('admin', 'guest')
-                    AND {$sql_trainer_name_match}
+                    AND {$sqltrainernamematch}
                       = LOWER(TRIM(uid_tr.data))
 
                 WHERE uid_tr.fieldid  = :field_id
@@ -149,20 +163,19 @@ class get_trainers extends \external_api {
             ";
 
             $rows = $DB->get_records_sql($sql, [
-                'field_id' => $fieldId,
+                'field_id' => $fieldid,
                 'now_ts'   => $now,
             ]);
-
         } else {
-            // ── Role-based path (AIOP and sites without trainername) ───────
+            // Role-based path (AIOP and sites without trainername).
             // Find all users who hold editingteacher / teacher / trainer role in
             // a visible course and have at least one active student enrolled in
             // that same course.  Excludes system/test accounts.
-            $sql_trainer_fullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
+            $sqltrainerfullname = $DB->sql_concat('trainer.firstname', "' '", 'trainer.lastname');
             $sql = "
                 SELECT
                     trainer.id                                                  AS trainerid,
-                    {$sql_trainer_fullname}                                     AS fullname,
+                    {$sqltrainerfullname}                                     AS fullname,
                     trainer.email,
                     COUNT(DISTINCT stu.userid)                                  AS studentcount
 
@@ -218,13 +231,21 @@ class get_trainers extends \external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_trainers.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'trainerid'    => new \external_value(PARAM_INT,  'Trainer user ID'),
+                'trainerid'    => new \external_value(PARAM_INT, 'Trainer user ID'),
                 'fullname'     => new \external_value(PARAM_TEXT, 'Trainer full name'),
                 'email'        => new \external_value(PARAM_TEXT, 'Trainer email address'),
-                'studentcount' => new \external_value(PARAM_INT,  'Number of active students with this trainer set in their trainername profile field'),
+                'studentcount' => new \external_value(
+                    PARAM_INT,
+                    'Number of active students with this trainer set in their trainername profile field',
+                ),
             ])
         );
     }

@@ -49,7 +49,15 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_monthly_active_user_count.
+ */
 class get_monthly_active_user_count extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_monthly_active_user_count.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'days' => new \external_value(
@@ -74,19 +82,28 @@ class get_monthly_active_user_count extends \external_api {
         ]);
     }
 
-    public static function execute(int $days = 30, int $since_timestamp = 0, int $student_only = 0): array {
+    /**
+     * Runs local_lmshomepage_get_monthly_active_user_count.
+     *
+     * @param int $days Number of days to look back (default 30, max 366). Ignored when since_timestamp > 0.
+     * @param int $sincetimestamp Unix timestamp for the start of the window. If > 0, overrides the days parameter.
+     * @param int $studentonly 0 = all non-guest users (default). 1 = only users with the student role
+     *     in at least one visible course.
+     * @return array
+     */
+    public static function execute(int $days = 30, int $sincetimestamp = 0, int $studentonly = 0): array {
         global $DB;
 
         self::validate_context(\context_system::instance());
         self::validate_parameters(self::execute_parameters(), [
             'days'             => $days,
-            'since_timestamp'  => $since_timestamp,
-            'student_only'     => $student_only,
+            'since_timestamp'  => $sincetimestamp,
+            'student_only'     => $studentonly,
         ]);
 
-        // Determine the window start
-        if ($since_timestamp > 0) {
-            $since = $since_timestamp;
+        // Determine the window start.
+        if ($sincetimestamp > 0) {
+            $since = $sincetimestamp;
         } else {
             $days  = max(1, min(366, $days));
             $since = time() - ($days * 86400);
@@ -94,7 +111,7 @@ class get_monthly_active_user_count extends \external_api {
 
         $params = ['since' => $since];
 
-        if ($student_only) {
+        if ($studentonly) {
             // Only count users who hold the student role in at least one active visible course.
             $sql = "
                 SELECT COUNT(DISTINCT ula.userid) AS cnt
@@ -143,6 +160,11 @@ class get_monthly_active_user_count extends \external_api {
         ];
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_monthly_active_user_count.
+     *
+     * @return \external_single_structure
+     */
     public static function execute_returns(): \external_single_structure {
         return new \external_single_structure([
             'count' => new \external_value(PARAM_INT, 'Number of distinct active users in the window'),

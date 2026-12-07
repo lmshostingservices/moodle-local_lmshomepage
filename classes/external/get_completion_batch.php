@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Bounded completion reader using Moodle's own permission-checked API.
@@ -23,6 +23,7 @@
  */
 
 namespace local_lmshomepage\external;
+
 defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/externallib.php');
 require_once($CFG->dirroot . '/completion/classes/external.php');
@@ -33,13 +34,32 @@ require_once($CFG->dirroot . '/completion/classes/external.php');
  * after standard-log coverage has been reviewed; otherwise pass cursor zero.
  */
 class get_completion_batch extends \external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_completion_batch.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters() {
         return new \external_function_parameters([
             'courseid' => new \external_value(PARAM_INT, 'One course'),
             'userids' => new \external_value(PARAM_TEXT, 'At most 20 comma-separated enrolled user IDs'),
-            'sinceeventid' => new \external_value(PARAM_INT, 'Previously verified event cursor; zero forces full reconciliation', VALUE_DEFAULT, 0),
+            'sinceeventid' => new \external_value(
+                PARAM_INT,
+                'Previously verified event cursor; zero forces full reconciliation',
+                VALUE_DEFAULT,
+                0,
+            ),
         ]);
     }
+
+    /**
+     * Runs local_lmshomepage_get_completion_batch.
+     *
+     * @param int $courseid One course.
+     * @param string $userids At most 20 comma-separated enrolled user IDs.
+     * @param int $sinceeventid Previously verified event cursor; zero forces full reconciliation.
+     * @return array
+     */
     public static function execute($courseid, $userids, $sinceeventid = 0) {
         global $DB, $USER;
         $params = self::validate_parameters(self::execute_parameters(), compact('courseid', 'userids', 'sinceeventid'));
@@ -58,7 +78,10 @@ class get_completion_batch extends \external_api {
         foreach ($ids as $id) {
             if ($id !== (int)$USER->id) {
                 require_capability('report/completion:view', $context);
-                if (!has_capability('moodle/site:accessallgroups', $context) && groups_get_course_groupmode($course) == SEPARATEGROUPS) {
+                if (
+                    !has_capability('moodle/site:accessallgroups', $context)
+                    && groups_get_course_groupmode($course) == SEPARATEGROUPS
+                ) {
                     $mine = groups_get_all_groups($courseid, $USER->id);
                     $theirs = groups_get_all_groups($courseid, $id);
                     if (!array_intersect(array_keys($mine), array_keys($theirs))) {
@@ -85,7 +108,9 @@ class get_completion_batch extends \external_api {
                    FROM {logstore_standard_log}
                   WHERE id > :cursor AND id <= :end AND courseid = :courseid AND crud <> 'r'
                ORDER BY id",
-                ['cursor' => $cursor, 'end' => $end, 'courseid' => $courseid], 0, 201
+                ['cursor' => $cursor, 'end' => $end, 'courseid' => $courseid],
+                0,
+                201
             );
             if (count($events) > 200) {
                 $full = true;
@@ -115,13 +140,19 @@ class get_completion_batch extends \external_api {
         }
         return ['rows' => $rows, 'eventcursor' => $end, 'fullreconcile' => $full, 'timechecked' => time()];
     }
+
+    /**
+     * Describes the value returned by local_lmshomepage_get_completion_batch.
+     *
+     * @return \external_single_structure
+     */
     public static function execute_returns() {
         return new \external_single_structure([
             'rows' => new \external_multiple_structure(new \external_single_structure([
                 'userid' => new \external_value(PARAM_INT, 'Verified requested user'),
                 'unchanged' => new \external_value(PARAM_BOOL, 'No relevant changes in verified log coverage'),
                 'statusjson' => new \external_value(
-                    PARAM_RAW, // pipeline-ignore: PARAM_RAW — Core JSON, immediately decoded/validated by Homepage; not HTML.
+                    PARAM_RAW, // Pipeline-ignore: PARAM_RAW — Core JSON, immediately decoded/validated by Homepage; not HTML.
                     'Moodle core completion result, empty only for unchanged'
                 ),
             ])),

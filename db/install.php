@@ -26,8 +26,12 @@
  * @copyright  2026 College Australia
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-defined('MOODLE_INTERNAL') || die();
 
+/**
+ * Post-install steps for local_lmshomepage.
+ *
+ * @return bool
+ */
 function xmldb_local_lmshomepage_install(): bool {
     local_lmshomepage_grant_required_capabilities();
     return true;
@@ -51,55 +55,55 @@ function local_lmshomepage_grant_required_capabilities(): void {
 
     $systemcontext = context_system::instance();
 
-    // ── Capabilities the webservice token user needs ───────────────────────────
-    $required_caps = [
-        // core_course_get_contents — find attendance/resource modules inside courses
+    // Capabilities the webservice token user needs.
+    $requiredcaps = [
+        // Core_course_get_contents — find attendance/resource modules inside courses.
         'moodle/course:view',
         'moodle/course:viewhiddencourses',
 
-        // core_enrol_get_enrolled_users — list students & teachers per course
+        // Core_enrol_get_enrolled_users — list students & teachers per course.
         'moodle/course:enrolreview',
         'moodle/user:viewdetails',
         'moodle/user:viewhiddendetails',
 
-        // mod_attendance_get_sessions / mod_attendance_get_session
+        // Mod_attendance_get_sessions / mod_attendance_get_session.
         'mod/attendance:view',
         'mod/attendance:viewreports',
-        'mod/attendance:takeanother',    // needed by some plugin versions to read session logs
+        'mod/attendance:takeanother', // Needed by some plugin versions to read session logs.
 
-        // gradereport_overview_get_course_grades
+        // Gradereport_overview_get_course_grades.
         'moodle/grade:viewall',
         'gradereport/overview:view',
 
-        // core_message_send_instant_messages
+        // Core_message_send_instant_messages.
         'moodle/site:sendmessage',
 
-        // report_completion_get_activity_completion_status
+        // Report_completion_get_activity_completion_status.
         'report/completion:view',
         'moodle/course:viewcoursereports',
     ];
 
-    // ── Roles to receive the capabilities ─────────────────────────────────────
-    // manager + any role whose shortname contains 'webservice'
-    $role_records = $DB->get_records_sql(
+    // Roles to receive the capabilities.
+    // Manager + any role whose shortname contains 'webservice'.
+    $rolerecords = $DB->get_records_sql(
         "SELECT * FROM {role} WHERE shortname = 'manager' OR " .
         $DB->sql_like('shortname', ':ws', false, false),
         ['ws' => '%webservice%']
     );
 
-    if (empty($role_records)) {
-        // Fallback: grant to all roles with manager archetype
-        $role_records = $DB->get_records('role', ['archetype' => 'manager']);
+    if (empty($rolerecords)) {
+        // Fallback: grant to all roles with manager archetype.
+        $rolerecords = $DB->get_records('role', ['archetype' => 'manager']);
     }
 
-    foreach ($role_records as $role) {
-        foreach ($required_caps as $cap) {
-            // get_capability_info() returns null if the capability is not yet
+    foreach ($rolerecords as $role) {
+        foreach ($requiredcaps as $cap) {
+            // Get_capability_info() returns null if the capability is not yet
             // registered (e.g. mod_attendance not installed).
             if (!get_capability_info($cap)) {
                 continue;
             }
-            // assign_capability is idempotent — safe to call repeatedly.
+            // Assign_capability is idempotent — safe to call repeatedly.
             assign_capability($cap, CAP_ALLOW, $role->id, $systemcontext->id, false);
         }
     }

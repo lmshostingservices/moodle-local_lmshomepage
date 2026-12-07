@@ -10,6 +10,9 @@
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Read a student's CommHub message history from native and plugin stores.
@@ -25,6 +28,9 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/externallib.php');
 
+/**
+ * Web service local_lmshomepage_get_commhub_messages.
+ */
 class get_commhub_messages extends \external_api {
     /** Maximum integer that can be represented exactly by JavaScript clients. */
     const MAX_SAFE_INTEGER = 9007199254740991;
@@ -32,17 +38,45 @@ class get_commhub_messages extends \external_api {
     /** Source names and their lexical order are part of the cursor contract. */
     const KNOWN_SOURCES = ['autolog', 'studentcomm', 'todo'];
 
+    /**
+     * Describes the parameters of local_lmshomepage_get_commhub_messages.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'studentid' => new \external_value(PARAM_INT, 'Immutable Moodle user id resolved by the CRM.'),
-            'aftercursor' => new \external_value(PARAM_TEXT, 'Opaque keyset cursor from a previous response; empty starts at newest.', VALUE_DEFAULT, ''),
+            'aftercursor' => new \external_value(
+                PARAM_TEXT,
+                'Opaque keyset cursor from a previous response; empty starts at newest.',
+                VALUE_DEFAULT,
+                '',
+            ),
             'limit' => new \external_value(PARAM_INT, 'Page size, 1 to 100.', VALUE_DEFAULT, 50),
-            'sources' => new \external_value(PARAM_TEXT, 'CSV subset of todo,studentcomm,autolog. Default todo,studentcomm.', VALUE_DEFAULT, 'todo,studentcomm'),
+            'sources' => new \external_value(
+                PARAM_TEXT,
+                'CSV subset of todo,studentcomm,autolog. Default todo,studentcomm.',
+                VALUE_DEFAULT,
+                'todo,studentcomm',
+            ),
         ]);
     }
 
-    public static function execute(int $studentid, string $aftercursor = '', int $limit = 50,
-            string $sources = 'todo,studentcomm'): array {
+    /**
+     * Runs local_lmshomepage_get_commhub_messages.
+     *
+     * @param int $studentid Immutable Moodle user id resolved by the CRM.
+     * @param string $aftercursor Opaque keyset cursor from a previous response; empty starts at newest.
+     * @param int $limit Page size, 1 to 100.
+     * @param string $sources CSV subset of todo,studentcomm,autolog. Default todo,studentcomm.
+     * @return array
+     */
+    public static function execute(
+        int $studentid,
+        string $aftercursor = '',
+        int $limit = 50,
+        string $sources = 'todo,studentcomm'
+    ): array {
         global $DB;
 
         $context = \context_system::instance();
@@ -94,7 +128,7 @@ class get_commhub_messages extends \external_api {
         }
 
         $anyok = false;
-        foreach ($requested as $source => $_) {
+        foreach (array_keys($requested) as $source) {
             if (($coverage[$source] ?? '') === 'ok') {
                 $anyok = true;
                 break;
@@ -154,9 +188,21 @@ class get_commhub_messages extends \external_api {
      * Read real CommHub notes. block_todo_items.notetype=1 is the note type;
      * userid is the student and assignedby is the author. Email-note means a
      * request to email, not evidence of successful delivery.
+     *
+     * @param \moodle_database $DB Database.
+     * @param int $studentid Student user id.
+     * @param int $limit Page size.
+     * @param array|null $cursor Parsed cursor, or null for the newest page.
+     * @param array $rows Collected rows, appended to.
+     * @return string
      */
-    private static function collect_todo(\moodle_database $DB, int $studentid, int $limit,
-            ?array $cursor, array &$rows): string {
+    private static function collect_todo(
+        \moodle_database $DB,
+        int $studentid,
+        int $limit,
+        ?array $cursor,
+        array &$rows
+    ): string {
         if (!$DB->get_manager()->table_exists('block_todo_items')) {
             return 'unavailable';
         }
@@ -170,10 +216,10 @@ class get_commhub_messages extends \external_api {
             return 'blocked_scope';
         }
 
-        // block_todo enforces this same staff classifier on all CommHub writes.
+        // Block_todo enforces this same staff classifier on all CommHub writes.
         // Validate note authors through it rather than assuming an author is
         // staff merely because their id differs from the student.
-        $candidateSql = "SELECT DISTINCT t.assignedby AS authorid
+        $candidatesql = "SELECT DISTINCT t.assignedby AS authorid
                            FROM {block_todo_items} t
                            JOIN {user} author ON author.id = t.assignedby AND author.deleted = 0
                           WHERE t.userid = :studentid
@@ -181,7 +227,7 @@ class get_commhub_messages extends \external_api {
                             AND t.assignedby > 1
                             AND t.assignedby <> :authornotstudent";
         try {
-            $candidates = $DB->get_records_sql($candidateSql, [
+            $candidates = $DB->get_records_sql($candidatesql, [
                 'studentid' => $studentid,
                 'authornotstudent' => $studentid,
             ]);
@@ -264,9 +310,21 @@ class get_commhub_messages extends \external_api {
      * course contexts). Every direct conversation must currently contain
      * exactly two participants, including this student and one classified
      * staff member. Sender membership is also checked in the message query.
+     *
+     * @param \moodle_database $DB Database.
+     * @param int $studentid Student user id.
+     * @param int $limit Page size.
+     * @param array|null $cursor Parsed cursor, or null for the newest page.
+     * @param array $rows Collected rows, appended to.
+     * @return string
      */
-    private static function collect_studentcomm(\moodle_database $DB, int $studentid, int $limit,
-            ?array $cursor, array &$rows): string {
+    private static function collect_studentcomm(
+        \moodle_database $DB,
+        int $studentid,
+        int $limit,
+        ?array $cursor,
+        array &$rows
+    ): string {
         $dbman = $DB->get_manager();
         foreach (['local_studentcomm_msg', 'local_studentcomm_conv', 'local_studentcomm_part'] as $table) {
             if (!$dbman->table_exists($table)) {
@@ -289,7 +347,7 @@ class get_commhub_messages extends \external_api {
             return 'blocked_scope';
         }
 
-        $candidateSql = "SELECT DISTINCT otherp.userid AS counterpartid
+        $candidatesql = "SELECT DISTINCT otherp.userid AS counterpartid
                            FROM {local_studentcomm_conv} c
                            JOIN {local_studentcomm_part} studentp
                              ON studentp.conversationid = c.id AND studentp.userid = :studentid AND studentp.visible = 1
@@ -300,7 +358,7 @@ class get_commhub_messages extends \external_api {
                             AND (SELECT COUNT(*) FROM {local_studentcomm_part} countp
                                   WHERE countp.conversationid = c.id) = 2";
         try {
-            $candidates = $DB->get_records_sql($candidateSql, [
+            $candidates = $DB->get_records_sql($candidatesql, [
                 'studentid' => $studentid,
                 'notstudent' => $studentid,
                 'directtype' => 'direct',
@@ -394,9 +452,23 @@ class get_commhub_messages extends \external_api {
         }
     }
 
-    /** Read optional plugin automation log, only when explicitly requested. */
-    private static function collect_autolog(\moodle_database $DB, int $studentid, int $limit,
-            ?array $cursor, array &$rows): string {
+    /**
+     * Read optional plugin automation log, only when explicitly requested.
+     *
+     * @param \moodle_database $DB Database.
+     * @param int $studentid Student user id.
+     * @param int $limit Page size.
+     * @param array|null $cursor Parsed cursor, or null for the newest page.
+     * @param array $rows Collected rows, appended to.
+     * @return string Coverage state for this source.
+     */
+    private static function collect_autolog(
+        \moodle_database $DB,
+        int $studentid,
+        int $limit,
+        ?array $cursor,
+        array &$rows
+    ): string {
         if (!$DB->get_manager()->table_exists('local_lmshomepage_commhub')) {
             return 'unavailable';
         }
@@ -436,9 +508,19 @@ class get_commhub_messages extends \external_api {
     /**
      * SQL-exclusive keyset condition for this source's place in global sort.
      * At a timestamp tie, source is ascending and local id descending.
+     *
+     * @param string $source Source name.
+     * @param string $timefield SQL time field.
+     * @param string $idfield SQL id field.
+     * @param array|null $cursor Parsed cursor, or null for the newest page.
+     * @return array
      */
-    private static function cursor_condition(string $source, string $timefield, string $idfield,
-            ?array $cursor): array {
+    private static function cursor_condition(
+        string $source,
+        string $timefield,
+        string $idfield,
+        ?array $cursor
+    ): array {
         if ($cursor === null) {
             return ['', []];
         }
@@ -459,7 +541,12 @@ class get_commhub_messages extends \external_api {
         ];
     }
 
-    /** Parse a non-empty, strictly supported source CSV; never fall back silently. */
+    /**
+     * Parse a non-empty, strictly supported source CSV; never fall back silently.
+     *
+     * @param string $sources Comma-separated source names.
+     * @return array|null Requested sources as keys, or null when invalid.
+     */
     private static function parse_sources(string $sources): ?array {
         if (strlen($sources) > 100 || trim($sources) === '') {
             return null;
@@ -475,10 +562,17 @@ class get_commhub_messages extends \external_api {
         return $requested ?: null;
     }
 
-    /** Parse and range-check a bounded cursor. */
+    /**
+     * Parse and range-check a bounded cursor.
+     *
+     * @param string $cursor Opaque cursor.
+     * @return array|null Parsed cursor, or null when invalid.
+     */
     private static function parse_cursor(string $cursor): ?array {
-        if (strlen($cursor) > 200
-                || !preg_match('/^([1-9][0-9]{0,15}):(autolog|studentcomm|todo):([1-9][0-9]{0,15})$/D', $cursor, $matches)) {
+        if (
+            strlen($cursor) > 200
+                || !preg_match('/^([1-9][0-9]{0,15}):(autolog|studentcomm|todo):([1-9][0-9]{0,15})$/D', $cursor, $matches)
+        ) {
             return null;
         }
         $created = self::safe_positive_integer($matches[1]);
@@ -489,35 +583,66 @@ class get_commhub_messages extends \external_api {
         return ['createdat' => $created, 'source' => $matches[2], '_local' => $localid];
     }
 
-    /** Return a positive exact JS-safe integer, or null for invalid values. */
+    /**
+     * Return a positive exact JS-safe integer, or null for invalid values.
+     *
+     * @param mixed $value Value to check.
+     * @return int|null
+     */
     private static function safe_positive_integer($value): ?int {
         if (!is_int($value) && !(is_string($value) && ctype_digit($value))) {
             return null;
         }
         $string = (string)$value;
-        if ($string === '' || $string === '0' || strlen($string) > 16
-                || (strlen($string) === 16 && strcmp($string, '9007199254740991') > 0)) {
+        if (
+            $string === '' || $string === '0' || strlen($string) > 16
+                || (strlen($string) === 16 && strcmp($string, '9007199254740991') > 0)
+        ) {
             return null;
         }
         $integer = (int)$string;
         return $integer > 0 ? $integer : null;
     }
 
-    /** Convert stored HTML/plain text into safe plaintext. */
+    /**
+     * Convert stored HTML/plain text into safe plaintext.
+     *
+     * @param mixed $content Stored content.
+     * @param int $format Moodle text format of the content.
+     * @return string Plain text.
+     */
     private static function plaintext($content, $format): string {
         $content = (string)$content;
         return $content === '' ? '' : content_to_text($content, $format);
     }
 
-    /** Keep source labels plain text and bounded. */
+    /**
+     * Keep source labels plain text and bounded.
+     *
+     * @param mixed $value Raw label.
+     * @return string Plain text label.
+     */
     private static function plain_label($value): string {
         return clean_param((string)$value, PARAM_TEXT);
     }
 
+    /**
+     * Builds a coverage map that gives every source the same state.
+     *
+     * @param string $state Coverage state for every source.
+     * @return array Coverage keyed by source.
+     */
     private static function coverage_all(string $state): array {
         return ['todo' => $state, 'studentcomm' => $state, 'autolog' => $state];
     }
 
+    /**
+     * Builds an error response.
+     *
+     * @param string $code Error code.
+     * @param array $coverage Coverage keyed by source.
+     * @return array Web service response.
+     */
     private static function error(string $code, array $coverage): array {
         return [
             'status' => 'error',
@@ -529,6 +654,11 @@ class get_commhub_messages extends \external_api {
         ];
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_commhub_messages.
+     *
+     * @return \external_single_structure
+     */
     public static function execute_returns(): \external_single_structure {
         return new \external_single_structure([
             'status' => new \external_value(PARAM_ALPHA, 'ok or error.'),

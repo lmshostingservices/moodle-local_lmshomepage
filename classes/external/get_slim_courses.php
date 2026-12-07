@@ -30,10 +30,18 @@
  * @copyright  2026 College Australia
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-namespace local_lmshomepage\external;
-defined('MOODLE_INTERNAL') || die();
 
+namespace local_lmshomepage\external;
+
+/**
+ * Web service local_lmshomepage_get_slim_courses.
+ */
 class get_slim_courses extends \core_external\external_api {
+    /**
+     * Describes the parameters of local_lmshomepage_get_slim_courses.
+     *
+     * @return \external_function_parameters
+     */
     public static function execute_parameters(): \external_function_parameters {
         return new \external_function_parameters([
             'courseids' => new \external_value(
@@ -60,15 +68,15 @@ class get_slim_courses extends \core_external\external_api {
         ]);
 
         $params     = [];
-        $whereExtra = '';
+        $whereextra = '';
 
         if ($courseids !== '') {
             $courseids = preg_replace('/[^0-9,]/', '', $courseids);
             $ids = array_filter(array_map('intval', explode(',', $courseids)));
             if (!empty($ids)) {
-                [$inSql, $inParams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'cid');
-                $whereExtra = "AND c.id $inSql";
-                $params     = $inParams;
+                [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'cid');
+                $whereextra = "AND c.id $insql";
+                $params     = $inparams;
             }
         }
 
@@ -82,7 +90,7 @@ class get_slim_courses extends \core_external\external_api {
                FROM {course} c
               WHERE c.id != 1
                 AND c.visible = 1
-                $whereExtra
+                $whereextra
            ORDER BY c.id",
             $params
         );
@@ -101,15 +109,20 @@ class get_slim_courses extends \core_external\external_api {
         return $result;
     }
 
+    /**
+     * Describes the value returned by local_lmshomepage_get_slim_courses.
+     *
+     * @return \external_multiple_structure
+     */
     public static function execute_returns(): \external_multiple_structure {
         return new \external_multiple_structure(
             new \external_single_structure([
-                'id'          => new \external_value(PARAM_INT,  'Course ID'),
+                'id'          => new \external_value(PARAM_INT, 'Course ID'),
                 'fullname'    => new \external_value(PARAM_TEXT, 'Course full name'),
                 'shortname'   => new \external_value(PARAM_TEXT, 'Course short name'),
-                'categoryid'  => new \external_value(PARAM_INT,  'Category ID'),
-                'visible'     => new \external_value(PARAM_INT,  '1 = visible, 0 = hidden'),
-                'numsections' => new \external_value(PARAM_INT,  'Number of course sections/modules'),
+                'categoryid'  => new \external_value(PARAM_INT, 'Category ID'),
+                'visible'     => new \external_value(PARAM_INT, '1 = visible, 0 = hidden'),
+                'numsections' => new \external_value(PARAM_INT, 'Number of course sections/modules'),
             ])
         );
     }

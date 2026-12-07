@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Training Plan outcome-transition discovery and as-at query helpers.
@@ -20,8 +28,9 @@
 
 namespace local_lmshomepage\local;
 
-defined('MOODLE_INTERNAL') || die();
-
+/**
+ * Reads competency outcome history from the Training Plan block transition log, when one is available.
+ */
 class outcome_history {
     /** @var array|false|null */
     private static $status = null;
@@ -31,7 +40,8 @@ class outcome_history {
      * entry. Returns available=false rather than guessing when no validated
      * schema is present.
      *
-     * @return array{available:bool, earliest:int, table:string, id:string, userid:string, courseid:string, newoutcome:string, timecreated:string}
+     * @return array Keys: available (bool), earliest (int), and the table and column names
+     *     table, id, userid, courseid, newoutcome and timecreated (string).
      */
     public static function status(): array {
         global $DB;
@@ -64,7 +74,8 @@ class outcome_history {
         if (method_exists($DB, 'get_tables')) {
             foreach ($DB->get_tables() as $table) {
                 $lower = strtolower((string)$table);
-                if (strpos($lower, 'trainingplan') !== false
+                if (
+                    strpos($lower, 'trainingplan') !== false
                     && (strpos($lower, 'outcome') !== false || strpos($lower, 'transition') !== false)
                 ) {
                     $tables[] = (string)$table;
@@ -79,7 +90,7 @@ class outcome_history {
 
             $columns = $DB->get_columns($table);
             $names = [];
-            foreach ($columns as $name => $_column) {
+            foreach ($columns as $name => $column) {
                 $names[strtolower((string)$name)] = (string)$name;
             }
 
@@ -227,6 +238,8 @@ class outcome_history {
     }
 
     /**
+     * Returns the first candidate column that exists.
+     *
      * @param array $available Lowercase column name => actual column name.
      * @param array $candidates Candidate lowercase column names.
      * @return string
